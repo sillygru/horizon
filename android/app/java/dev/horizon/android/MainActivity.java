@@ -46,7 +46,9 @@ public final class MainActivity extends Activity {
     private Page[] pages;
     private int page;
     private ScrollView scroll;
+    private SceneView scene;
     private LinearLayout nav;
+    private boolean rail;
     private FrameLayout place;
     private Consumer<File> opened;
     private File saving;
@@ -54,7 +56,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        SceneView scene = new SceneView(this);
+        scene = new SceneView(this);
         ui = new Ui(this, scene);
         launcher = new Launcher(this);
         setup = Setup.of(this);
@@ -62,25 +64,53 @@ public final class MainActivity extends Activity {
             new HomePage(this), new ModsPage(this), new SettingsPage(this),
         };
 
+        frame();
+        setup.changed = () -> pages[page].rebuild();
+        open(state == null ? 0 : state.getInt("page"));
+        refresh();
+    }
+
+    /** The scene, the bar and the place for a page, for the way the phone is held. */
+    private void frame() {
+        if (scene.getParent() != null) {
+            ((ViewGroup) scene.getParent()).removeView(scene);
+        }
+        if (place != null) {
+            place.removeAllViews();
+        }
         FrameLayout root = new FrameLayout(this);
         root.addView(scene);
-        LinearLayout column = ui.column(0);
+        // On its side the phone has the bar as a rail on the left, as the desktop's.
+        rail = getResources().getDisplayMetrics().widthPixels
+                > getResources().getDisplayMetrics().heightPixels;
+        LinearLayout column = rail ? ui.row(0) : ui.column(0);
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         place = new FrameLayout(this);
         scroll.addView(place);
-        column.addView(scroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        nav = ui.row(0);
+        nav = rail ? ui.column(0) : ui.row(0);
         nav.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
         ui.plate(nav, Ui.PANEL);
-        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(
-                Math.min(ui.dp(520), getResources().getDisplayMetrics().widthPixels - ui.dp(24)),
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        at.gravity = Gravity.CENTER_HORIZONTAL;
-        at.setMargins(0, ui.dp(6), 0, ui.dp(10));
-        column.addView(nav, at);
+        if (rail) {
+            LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(
+                    ui.dp(92), ViewGroup.LayoutParams.WRAP_CONTENT);
+            at.gravity = Gravity.CENTER_VERTICAL;
+            at.setMargins(ui.dp(12), 0, 0, 0);
+            column.addView(nav, at);
+            column.addView(scroll, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        } else {
+            column.addView(scroll, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+            LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(
+                    Math.min(ui.dp(520),
+                            getResources().getDisplayMetrics().widthPixels - ui.dp(24)),
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            at.gravity = Gravity.CENTER_HORIZONTAL;
+            at.setMargins(0, ui.dp(6), 0, ui.dp(10));
+            column.addView(nav, at);
+        }
         root.addView(column);
         // The scene goes behind the system's bars; the pages stay between them.
         root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -92,9 +122,14 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
-        setup.changed = () -> pages[page].rebuild();
-        open(state == null ? 0 : state.getInt("page"));
-        refresh();
+        column.requestApplyInsets();
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration to) {
+        super.onConfigurationChanged(to);
+        frame();
+        show();
     }
 
     @Override
@@ -127,6 +162,12 @@ public final class MainActivity extends Activity {
 
     void open(int to) {
         page = to;
+        show();
+        pages[page].opened();
+    }
+
+    /** Draws the bar and puts the open page in its place. */
+    private void show() {
         nav.removeAllViews();
         int[] icons = {R.drawable.glass_dashboard_square_01, R.drawable.glass_puzzle,
             R.drawable.glass_sliders_horizontal};
@@ -142,18 +183,20 @@ public final class MainActivity extends Activity {
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             tab.setSelected(on);
             ui.pressable(tab, on ? Ui.white(10) : 0, Ui.LARGE, () -> open(target));
-            nav.addView(tab, new LinearLayout.LayoutParams(0, ui.dp(54), 1));
+            nav.addView(tab, rail
+                    ? new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(60))
+                    : new LinearLayout.LayoutParams(0, ui.dp(54), 1));
         }
         place.removeAllViews();
         View view = pages[page].view;
-        int width = getResources().getDisplayMetrics().widthPixels;
+        int width = getResources().getDisplayMetrics().widthPixels - (rail ? ui.dp(104) : 0);
         FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(
                 Math.min(width, ui.dp(PAGE_WIDTH)), ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         view.setPadding(ui.dp(16), ui.dp(18), ui.dp(16), ui.dp(18));
         place.addView(view, at);
         scroll.scrollTo(0, 0);
-        pages[page].opened();
     }
 
     /** Reads the instances again, then the open page. */

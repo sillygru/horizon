@@ -17,6 +17,8 @@ final class ModsPage extends Page {
     private static final String[] KINDS = {"mod", "modpack", "resource", "shader", "datapack"};
     /** What one search answers at most. */
     private static final int PAGE = 20;
+    /** Few of the registry's mods load here, and it is one file: look through all of it at once. */
+    private static final int REGISTRY = 10000;
 
     private final EditText search;
     private int kind;
@@ -26,6 +28,7 @@ final class ModsPage extends Page {
     private JSONArray found;
     private String failed;
     private boolean more;
+    private boolean loading;
     private int offset;
     private int asked;
     private final Set<String> installed = new HashSet<>();
@@ -67,16 +70,23 @@ final class ModsPage extends Page {
     private void next() {
         int ask = ++asked;
         failed = null;
+        loading = true;
         int from = offset;
+        int size = works && !modrinth ? REGISTRY : PAGE;
         rebuild();
         app.launcher.read((json, error) -> {
             if (ask != asked) {
                 return;
             }
+            loading = false;
             failed = error;
+            if (error != null) {
+                rebuild();
+                return;
+            }
             JSONArray got = array(json);
-            more = got.length() >= PAGE;
-            offset = from + PAGE;
+            more = got.length() >= size;
+            offset = from + got.length();
             JSONArray all = found == null ? new JSONArray() : found;
             for (int i = 0; i < got.length(); i++) {
                 JSONObject each = got.optJSONObject(i);
@@ -95,7 +105,7 @@ final class ModsPage extends Page {
                 rebuild();
             }
         }, "mods", "search", "--source", source(), "--kind", KINDS[kind], "--offset",
-                Integer.toString(from), "--instance", app.id(), "--",
+                Integer.toString(from), "--limit", Integer.toString(size), "--instance", app.id(), "--",
                 search.getText().toString());
     }
 
@@ -150,11 +160,11 @@ final class ModsPage extends Page {
         for (int i = 0; found != null && i < found.length(); i++) {
             card.addView(row(found.optJSONObject(i)));
         }
-        if (found == null && failed == null) {
+        if (loading) {
             card.addView(note(s(R.string.searching)));
         } else if (found != null && found.length() == 0 && !more && failed == null) {
             card.addView(note(s(R.string.nothing_found)));
-        } else if (found != null && more) {
+        } else if (found != null && more && failed == null) {
             card.addView(ui.quiet(0, s(R.string.show_more), this::next));
         }
     }

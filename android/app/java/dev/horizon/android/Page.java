@@ -51,6 +51,8 @@ abstract class Page {
         }
         HorizontalScrollView scroll = new HorizontalScrollView(app);
         scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
+        ui.plate(scroll, Ui.CONTROL + 4);
         scroll.addView(strip);
         scroll.post(() -> {
             View tab = strip.getChildAt(current);

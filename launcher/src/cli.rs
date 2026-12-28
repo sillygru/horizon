@@ -580,6 +580,9 @@ enum ModsCmd {
         /// Leave out this many results: the next page starts where the last one ended
         #[arg(long, default_value_t = 0)]
         offset: usize,
+        /// Keep asking for the source's next page until there are this many results
+        #[arg(long, default_value_t = 0)]
+        limit: usize,
         /// The instance (default: the selected one)
         #[arg(long)]
         instance: Option<String>,
@@ -703,6 +706,23 @@ enum SourceArg {
     Curseforge,
     /// Horizon's own registry: mods, modpacks and resource packs made for Horizon, reviewed
     Horizon,
+}
+
+/// A source's results from the query's offset on: one page, or as many as `limit` takes.
+fn search_pages(
+    source: &dyn horizon_launcher::browser::Source,
+    mut query: horizon_launcher::browser::Query,
+    limit: usize,
+) -> Result<Vec<horizon_launcher::browser::Project>, String> {
+    let mut found = source.search(&query)?;
+    let mut last = found.len();
+    while last > 0 && found.len() < limit {
+        query.offset += last;
+        let page = source.search(&query)?;
+        last = page.len();
+        found.extend(page);
+    }
+    Ok(found)
 }
 
 impl SourceArg {
@@ -2736,6 +2756,7 @@ fn mods(action: ModsCmd, as_json: bool) -> Result<(), String> {
             everything,
             source,
             offset,
+            limit,
             ..
         } => {
             let kind = match kind {
@@ -2747,7 +2768,14 @@ fn mods(action: ModsCmd, as_json: bool) -> Result<(), String> {
             };
             if let Some(target) = &java {
                 let (source, text) = (source.get()?, text.join(" "));
-                let mut found = source.search(&target.query(&text, kind))?;
+                let mut found = search_pages(
+                    &*source,
+                    Query {
+                        offset,
+                        ..target.query(&text, kind)
+                    },
+                    limit,
+                )?;
                 if source.id().named(&text).is_some() {
                     target.mark(&mut found, |p| source.versions(p));
                 }
@@ -2779,7 +2807,7 @@ fn mods(action: ModsCmd, as_json: bool) -> Result<(), String> {
             if let Some(i) = &instance {
                 query.for_instance(source.id(), i);
             }
-            let found = source.search(&query)?;
+            let found = search_pages(&*source, query, limit)?;
             let datapack = kind == Kind::DataPack;
             if as_json {
                 json(found.iter().map(|p| {
