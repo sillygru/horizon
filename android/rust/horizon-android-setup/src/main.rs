@@ -1,5 +1,5 @@
 //! `horizon-android-setup --files DIR --apk APK [--check]`: everything the game needs, made on the
-//! phone. The app (`SetupActivity`) runs it as a child process and reads its standard output.
+//! phone. The app (`Setup.java`) runs it as a child process and reads its standard output.
 //!
 //! 1. Minecraft's own files from Mojang: the version research-lock.json pins, each file checked
 //!    against its SHA-1. None of them is in the APK.
@@ -66,6 +66,10 @@ fn span(from: f32, to: f32) -> impl Fn(f32) + Sync {
 }
 
 fn main() -> ExitCode {
+    // The game runs this program to compile a WebAssembly mod, as a desktop game runs itself.
+    if let Some(code) = horizon_mod_wasm::compile_child(std::env::args_os().skip(1)) {
+        return ExitCode::from(code as u8);
+    }
     let mut files = None;
     let mut apk = None;
     let mut check = false;

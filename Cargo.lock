@@ -2358,6 +2358,7 @@ dependencies = [
 name = "horizon-android-setup"
 version = "0.1.0"
 dependencies = [
+ "horizon-mod-wasm",
  "horizon-prepare",
  "lzma-rs",
  "rustls",

@@ -232,6 +232,11 @@ final class Ui {
     /** A list row: something on the left, a name over a note, something on the right. */
     LinearLayout listRow(View left, CharSequence name, CharSequence note, View right,
             Runnable pressed) {
+        return listRow(left, name, note, null, right, pressed);
+    }
+
+    LinearLayout listRow(View left, CharSequence name, CharSequence note, CharSequence small,
+            View right, Runnable pressed) {
         LinearLayout r = row(12);
         r.setPadding(dp(12), dp(10), dp(right == null ? 12 : 4), dp(10));
         r.setMinimumHeight(dp(60));
@@ -245,6 +250,9 @@ final class Ui {
             under.setMaxLines(2);
             under.setEllipsize(TextUtils.TruncateAt.END);
             words.addView(under);
+        }
+        if (small != null) {
+            words.addView(oneLine(text(small, 12, 45)));
         }
         r.addView(grow(words));
         if (right != null) {

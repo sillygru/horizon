@@ -16,7 +16,6 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Toast;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -49,6 +48,8 @@ public final class MainActivity extends Activity {
     private SceneView scene;
     private LinearLayout nav;
     private boolean rail;
+    private FrameLayout notice;
+    private final Runnable quiet = () -> notice.removeAllViews();
     private FrameLayout place;
     private Consumer<File> opened;
     private File saving;
@@ -101,17 +102,26 @@ public final class MainActivity extends Activity {
             column.addView(scroll, new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         } else {
-            column.addView(scroll, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-            LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(
+            // The page goes on under the bar, and ends above it.
+            FrameLayout over = new FrameLayout(this);
+            scroll.setClipToPadding(false);
+            scroll.setPadding(0, 0, 0, ui.dp(78));
+            over.addView(scroll);
+            FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(
                     Math.min(ui.dp(520),
                             getResources().getDisplayMetrics().widthPixels - ui.dp(24)),
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-            at.gravity = Gravity.CENTER_HORIZONTAL;
-            at.setMargins(0, ui.dp(6), 0, ui.dp(10));
-            column.addView(nav, at);
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            at.bottomMargin = ui.dp(10);
+            over.addView(nav, at);
+            column.addView(over, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         }
         root.addView(column);
+        notice = new FrameLayout(this);
+        root.addView(notice, new FrameLayout.LayoutParams(
+                Math.min(ui.dp(520), getResources().getDisplayMetrics().widthPixels),
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         // The scene goes behind the system's bars; the pages stay between them.
         root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
@@ -119,6 +129,8 @@ public final class MainActivity extends Activity {
         column.setOnApplyWindowInsetsListener((v, insets) -> {
             v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            notice.setPadding(ui.dp(12), 0, ui.dp(12),
+                    insets.getSystemWindowInsetBottom() + ui.dp(rail ? 12 : 86));
             return insets;
         });
         setContentView(root);
@@ -243,9 +255,31 @@ public final class MainActivity extends Activity {
         }, line -> { }, args);
     }
 
+    /** Says something above the bar for as long as it takes to read. A tap copies a long one. */
     void say(CharSequence text) {
-        Toast.makeText(this, text, text.length() > 60 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT)
-                .show();
+        notice(text);
+        notice.postDelayed(quiet, 2500 + 70L * text.length());
+    }
+
+    /** Says what is being done, until the next {@link #say}. */
+    void busy(CharSequence text) {
+        notice(text);
+    }
+
+    private void notice(CharSequence text) {
+        notice.removeCallbacks(quiet);
+        notice.removeAllViews();
+        LinearLayout box = ui.row(12);
+        box.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14));
+        box.setBackground(ui.round(0xff3a3553, Ui.LARGE));
+        box.setElevation(ui.dp(8));
+        box.addView(Ui.grow(ui.text(text, 14, 100)));
+        if (text.length() > 60) {
+            box.addView(ui.icon(R.drawable.glass_copy_01, 18, Ui.white(70)));
+            box.setContentDescription(text);
+            box.setOnClickListener(v -> copy(text));
+        }
+        notice.addView(box);
     }
 
     void copy(CharSequence text) {

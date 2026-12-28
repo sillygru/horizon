@@ -17,6 +17,7 @@ final class Sheet {
     final LinearLayout body;
     private final Ui ui;
     private final Dialog dialog;
+    private final LinearLayout frame;
 
     Sheet(Ui ui, CharSequence title, CharSequence note) {
         this.ui = ui;
@@ -28,14 +29,20 @@ final class Sheet {
             body.addView(ui.text(note, 14, 70));
         }
         ScrollView scroll = new ScrollView(ui.activity);
-        scroll.setBackground(ui.round(Ui.SHEET, 28));
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(body);
+        frame = ui.column(0);
+        frame.setBackground(ui.round(Ui.SHEET, 28));
+        Pictures.round(frame, ui.dp(28));
+        // The buttons keep their place when the text is long.
+        frame.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         LinearLayout around = ui.column(0);
         around.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
         around.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         around.setOnClickListener(v -> close());
-        scroll.setClickable(true);
-        around.addView(scroll, new LinearLayout.LayoutParams(
+        frame.setClickable(true);
+        around.addView(frame, new LinearLayout.LayoutParams(
                 Math.min(ui.dp(560), ui.activity.getResources().getDisplayMetrics().widthPixels
                         - ui.dp(16)), ViewGroup.LayoutParams.WRAP_CONTENT));
         around.setFitsSystemWindows(true);
@@ -56,7 +63,11 @@ final class Sheet {
         LinearLayout row = ui.row(14);
         row.setPadding(ui.dp(14), 0, ui.dp(14), 0);
         int ink = danger ? Ui.DANGER : Ui.white(100);
-        row.addView(ui.icon(icon, 20, ink));
+        if (icon != 0) {
+            row.addView(ui.icon(icon, 20, ink));
+        } else {
+            row.addView(ui.size(new View(ui.activity), 20, 20));
+        }
         android.widget.TextView label = ui.strong(name, 15, 100);
         label.setTextColor(ink);
         row.addView(label);
@@ -104,13 +115,17 @@ final class Sheet {
         sheet.show();
     }
 
-    /** Cancel on the left, {@code main} on the right. */
+    /** Cancel, or {@code other}, on the left, {@code main} on the right. They stay in sight. */
     void buttons(View main) {
+        buttons(main, R.string.cancel, this::close);
+    }
+
+    void buttons(View main, int other, Runnable pressed) {
         LinearLayout row = ui.row(10);
         row.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        row.setPadding(0, ui.dp(8), 0, 0);
-        row.addView(ui.quiet(0, ui.activity.getString(R.string.cancel), this::close));
+        row.addView(ui.quiet(0, ui.activity.getString(other), pressed));
         row.addView(main);
-        body.addView(Ui.wide(row));
+        row.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(16));
+        frame.addView(Ui.wide(row));
     }
 }

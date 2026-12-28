@@ -57,7 +57,8 @@ resources, its own folder and `home/`. **Uninstalling the app deletes the worlds
   without the sign-in and its ownership check.
 - **It targets API 28,** because newer targets may not run a downloaded program (the Java runtime). It installs by hand,
   not from Google Play.
-- **WebAssembly and native mods don't load:** the guest stack check doesn't know Android, and there is no compiler. The
-  mod browser marks them and doesn't install them; content mods and packs install as on a desktop.
+- **Native mods don't load yet:** they need a compiler on the phone. The mod browser marks them and doesn't install them.
+  `tools/prebuilt_android/` is the start of a mod SDK for phones. WebAssembly mods are compiled by the setup program
+  (`HORIZON_ANDROID_COMPILER`); that has not run on a phone yet.
 - **No hosted servers, Java instances or game versions to choose:** the game is part of the app and updates with it.
 - **Controllers aren't connected yet.** `android_gamepad.rs` reads them, but nothing feeds it.

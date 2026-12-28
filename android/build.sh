@@ -64,6 +64,9 @@ mkdir -p "$stage/apk/assets/setup/$parity"
 cp research-lock.json "$stage/apk/assets/setup/"
 cp "$parity"/*.java "$stage/apk/assets/setup/$parity/"
 
+# What the game's WebAssembly mods share.
+cargo run --locked -p cargo-horizon-mod -- wasm-std "$stage/apk/assets/horizon-wasm-std.wasm"
+
 cp -R android/app/res/. "$stage/res/"
 # The launcher's own mark, icons and fonts.
 cp packaging/icons/hicolor/256x256/apps/horizon.png "$stage/res/drawable-nodpi/mark.png"
