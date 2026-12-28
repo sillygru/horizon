@@ -529,11 +529,11 @@ impl Game<'_> {
         }
     }
 
-    /// ios: the world to disk before the app sits in the background (`touch_input.rs` has the
-    /// rest of the iOS layer). The integrated server holds a single-player world, so its thread
+    /// ios, android: the world to disk before the app sits in the background, where the system may
+    /// end it without a word (`touch_input.rs` has the rest of the iOS layer). The integrated server holds a single-player world, so its thread
     /// saves it; another machine's server keeps its own. iOS gives an app about five seconds
     /// here: a save that needs longer goes on for as long as the app is let run.
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_os = "android"))]
     fn save_for_background(&mut self) {
         const WAIT: std::time::Duration = std::time::Duration::from_secs(4);
         let Some(server) = &self.integrated else {
@@ -745,6 +745,19 @@ impl Game<'_> {
     }
 }
 
+/// Android's Back button or gesture is Escape: it closes a screen or opens the pause menu.
+#[cfg(target_os = "android")]
+fn back_as_escape(mut event: WindowEvent) -> WindowEvent {
+    use winit::keyboard::{Key, NamedKey};
+    if let WindowEvent::KeyboardInput { event: key, .. } = &mut event
+        && key.logical_key == Key::Named(NamedKey::BrowserBack)
+    {
+        key.physical_key = PhysicalKey::Code(KeyCode::Escape);
+        key.logical_key = Key::Named(NamedKey::Escape);
+    }
+    event
+}
+
 impl ApplicationHandler for Game<'_> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
@@ -840,6 +853,7 @@ impl ApplicationHandler for Game<'_> {
     #[cfg(target_os = "android")]
     fn suspended(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
+            self.save_for_background();
             self.pause_for_android_suspend();
             self.window = None;
             if let Some(renderer) = &mut self.renderer {
@@ -850,6 +864,8 @@ impl ApplicationHandler for Game<'_> {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        #[cfg(target_os = "android")]
+        let event = back_as_escape(event);
         // ios: fingers drive the touch controls (game/interface/touch_input.rs).
         #[cfg(target_os = "ios")]
         if let WindowEvent::Touch(touch) = event {

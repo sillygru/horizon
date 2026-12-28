@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Horizon</string>
+    <string name="checking">Checking the game files…</string>
+    <string name="intro">Horizon needs Minecraft: Java Edition\'s own files. They are downloaded from Mojang (about 550 MB) and prepared on this phone once. Use Wi-Fi, have about 3 GB free, and keep this screen open.\n\nOnly continue if you own Minecraft: Java Edition.</string>
+    <string name="install">I own it: download</string>
+    <string name="retry">Try again</string>
+    <string name="play">Play</string>
+    <string name="ready">Ready to play.</string>
+    <string name="copy_log">Copy log</string>
+    <string name="log_copied">Log copied</string>
+    <string name="starting">Starting…</string>
+    <string name="step_minecraft">Downloading Minecraft from Mojang</string>
+    <string name="step_java">Downloading Java</string>
+    <string name="step_prepare">Preparing the game (this takes some minutes)</string>
+    <string name="step_clean">Cleaning up</string>
+    <string name="failed">Setup stopped. What was downloaded is kept.\n\n%1$s</string>
+    <string name="stopped">The setup program ended (code %1$d).</string>
+</resources>
