@@ -1,5 +1,7 @@
 //! `horizon-launcher <subcommand>`: the same steps as the window, from a terminal. Every
 //! command goes through `backend`; this file only parses arguments and prints.
+// The paths are for horizon-android-launcher, which takes this file by its own path.
+#[path = "cli/progress.rs"]
 mod progress;
 use progress::{native_progress, progress};
 
@@ -575,6 +577,9 @@ enum ModsCmd {
         everything: bool,
         #[arg(long, value_enum, default_value_t = SourceArg::Modrinth)]
         source: SourceArg,
+        /// Leave out this many results: the next page starts where the last one ended
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
         /// The instance (default: the selected one)
         #[arg(long)]
         instance: Option<String>,
@@ -2730,6 +2735,7 @@ fn mods(action: ModsCmd, as_json: bool) -> Result<(), String> {
             kind,
             everything,
             source,
+            offset,
             ..
         } => {
             let kind = match kind {
@@ -2749,6 +2755,7 @@ fn mods(action: ModsCmd, as_json: bool) -> Result<(), String> {
                     json(found.iter().map(|p| serde_json::json!({
                         "id": p.id, "slug": p.slug, "title": p.title, "summary": p.summary,
                         "author": p.author, "downloads": p.downloads, "page": p.page,
+                        "icon": p.icon, "code": (p.source == SourceId::Horizon).then(|| horizon::code(&p.id)).flatten(),
                         "license": p.license, "blocked": p.blocked,
                     })).collect());
                 }
@@ -2765,6 +2772,7 @@ fn mods(action: ModsCmd, as_json: bool) -> Result<(), String> {
             }
             let mut query = Query {
                 everything,
+                offset,
                 ..Query::new(&text.join(" "), kind)
             };
             let source = source.get()?;
@@ -2779,6 +2787,7 @@ fn mods(action: ModsCmd, as_json: bool) -> Result<(), String> {
                     serde_json::json!({
                         "id": p.id, "slug": p.slug, "title": p.title, "summary": p.summary,
                         "author": p.author, "downloads": p.downloads, "page": p.page,
+                        "icon": p.icon, "code": (p.source == SourceId::Horizon).then(|| horizon::code(&p.id)).flatten(),
                         "license": p.license, "support": support.label(), "reason": support.reason(),
                         "built_for": p.built_for,
                         "about": if p.source == SourceId::Horizon { horizon::trust_and_capabilities(&p.id, instance.as_ref()) } else { Vec::new() },
@@ -5033,10 +5042,13 @@ mod catalog_tests;
 mod native_permission_impl;
 use native_permission_impl::{github_native, native_permission, registry_consent};
 
+#[path = "cli/developer_builds.rs"]
 mod developer_builds;
 
+#[path = "cli/instance_output.rs"]
 mod instance_output;
 use instance_output::{instance_json, instance_line, total_line};
 
+#[path = "cli/settings_output.rs"]
 mod settings_output;
 use settings_output::settings_json;

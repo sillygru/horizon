@@ -44,7 +44,11 @@ final class Launcher {
     }
 
     void read(Answer answer, String... args) {
-        reads.execute(() -> run(answer, line -> { }, args));
+        read(answer, line -> { }, args);
+    }
+
+    void read(Answer answer, Consumer<String> progress, String... args) {
+        reads.execute(() -> run(answer, line -> ui.post(() -> progress.accept(line)), args));
     }
 
     /** {@code progress} gets each line the command says while it works. */

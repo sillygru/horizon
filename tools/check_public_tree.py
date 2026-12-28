@@ -23,13 +23,20 @@ ORIGINAL_JDK_TOOLS = {
     "tests/java/JfrFixture.java",
     # The Android app's own screens (docs/android.md): original, on the public Android API only.
     "android/app/java/dev/horizon/android/CrashRecord.java",
+    "android/app/java/dev/horizon/android/GameActivity.java",
+    "android/app/java/dev/horizon/android/HomePage.java",
     "android/app/java/dev/horizon/android/Launcher.java",
+    "android/app/java/dev/horizon/android/MainActivity.java",
+    "android/app/java/dev/horizon/android/ModsPage.java",
+    "android/app/java/dev/horizon/android/Page.java",
+    "android/app/java/dev/horizon/android/Pictures.java",
     "android/app/java/dev/horizon/android/Plate.java",
     "android/app/java/dev/horizon/android/Scene.java",
     "android/app/java/dev/horizon/android/SceneView.java",
+    "android/app/java/dev/horizon/android/SettingsPage.java",
+    "android/app/java/dev/horizon/android/Setup.java",
+    "android/app/java/dev/horizon/android/Sheet.java",
     "android/app/java/dev/horizon/android/Ui.java",
-    "android/app/java/dev/horizon/android/GameActivity.java",
-    "android/app/java/dev/horizon/android/SetupActivity.java",
     # HISTORY-ONLY: this original comparison driver is no longer in the current tree.
     # Keep its old path allowed so --history/--pre-push accept its legitimate historical addition.
     "tools/refactors/api-pr3/JsonNbtOracle.java",

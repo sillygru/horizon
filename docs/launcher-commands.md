@@ -899,6 +899,7 @@ Search for packs Horizon loads, or for what a Java instance runs (made for its M
 - `--kind` (mod, resource, modpack, shader, datapack)
 - `--everything`: Also what was made for other versions or runs only partly, each marked
 - `--source` (modrinth, curseforge, horizon)
+- `--offset`: Leave out this many results: the next page starts where the last one ended
 - `--instance`: The instance (default: the selected one)
 
 MCP: `mods_search`.

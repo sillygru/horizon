@@ -16,7 +16,8 @@ mod mcp;
 #[path = "../../../../launcher/src/perf.rs"]
 mod perf;
 
-use horizon_launcher::{account, backend, i18n, instances};
+use horizon_launcher::i18n::tr;
+use horizon_launcher::{account, backend, instances};
 
 mod startup {
     /// An app updates as an APK, so no earlier program waits to be deleted.

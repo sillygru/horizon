@@ -22,15 +22,16 @@ import android.widget.TextView;
  */
 final class Ui {
     static final int ACCENT = 0xff6b4bff;
-    static final int ACCENT_SOFT = 0xffb5a7ff;
+    static final int ACCENT_SOFT = 0xffa9a9ff;
     static final int ON_LIGHT = 0xff100a1f;
     static final int LIVE = 0xff4ade80;
     static final int WARN = 0xfff2c46b;
     static final int DANGER = 0xffff8a8a;
-    /** White at 6 % over the accent's dark violet at 22 % (Glass::new). */
-    private static final int PLATE = 0x44564f66;
-    /** The same glass over other text: a dialog has the page behind it, not only the scene. */
-    private static final int PLATE_SOLID = 0xf01c1730;
+    /** The desktop's panels as they look over the scene: all but opaque, so text stays easy to read. */
+    private static final int PLATE = 0xe62c2840;
+
+    /** A sheet over the page: the plate as it looks over the night sky. */
+    static final int SHEET = 0xff282439;
 
     static final int PANEL = 20;
     static final int LARGE = 14;
@@ -137,11 +138,6 @@ final class Ui {
         view.setBackground(new Plate(scene, view, dp(radius), PLATE));
     }
 
-    /** A dialog's or sheet's face. */
-    void solidPlate(View view, int radius) {
-        view.setBackground(new Plate(scene, view, dp(radius), PLATE_SOLID));
-    }
-
     Drawable round(int color, int radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
@@ -187,7 +183,13 @@ final class Ui {
 
     /** The main action: the accent, 52 dp high. */
     LinearLayout primary(int drawable, CharSequence label, Runnable pressed) {
-        return button(drawable, label, 16, 52, LARGE, ACCENT, 0xffffffff, pressed);
+        LinearLayout b = button(drawable, label, 16, 52, LARGE, ACCENT, 0xffffffff, pressed);
+        // Darker towards the far end, as on the desktop.
+        GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[] {ACCENT, 0xff4c33bd});
+        fill.setCornerRadius(dp(LARGE));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(white(16)), fill, null));
+        return b;
     }
 
     /** A white button: the one to press in a card or dialog. */

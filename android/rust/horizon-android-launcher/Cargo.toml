@@ -23,3 +23,13 @@ libc = "0.2"
 horizon-mcp = { path = "../../../crates/horizon-mcp" }
 horizon-port-pack = { path = "../../../crates/horizon-port-pack" }
 horizon-telemetry = { path = "../../../crates/horizon-telemetry" }
+
+# As launcher/Cargo.toml has them: patches count only in the workspace built.
+[patch.crates-io]
+gpui-fast-linux = { git = "https://github.com/horizon-rust/gpui-fast.git", rev = "7d6482e88564f1feffbe600a37873a09daa716d3" }
+libmimalloc-sys = { path = "../../../third_party/libmimalloc-sys" }
+
+# It waits for the network and the disk: small beats fast.
+[profile.release]
+opt-level = "s"
+strip = true

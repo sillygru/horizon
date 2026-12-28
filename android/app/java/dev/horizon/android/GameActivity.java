@@ -12,16 +12,21 @@ import java.io.File;
 
 /** The game: loads libhorizon_android.so, whose android_main plays it (horizon-android). */
 public final class GameActivity extends NativeActivity {
+    /** The folder with the instance's resources, game and home ({@link MainActivity#play}). */
+    static final String FILES = "dev.horizon.android.FILES";
+
     /** The game's thread is a Rust thread, 2 MiB by default; its main thread on iOS has this much. */
     private static final int STACK_BYTES = 64 << 20;
 
     @Override
     protected void onCreate(Bundle state) {
         File files = getFilesDir();
+        String instance = getIntent().getStringExtra(FILES);
         try {
             // Before super.onCreate, which starts the game's thread.
             Os.setenv("RUST_MIN_STACK", Integer.toString(STACK_BYTES), true);
-            Os.setenv("HORIZON_ANDROID_FILES", files.getPath(), true);
+            Os.setenv("HORIZON_ANDROID_FILES",
+                    instance != null ? instance : files.getPath(), true);
             Os.setenv("HOME", files.getPath(), true);
             Os.setenv("TMPDIR", getCacheDir().getPath(), true);
         } catch (ErrnoException e) {

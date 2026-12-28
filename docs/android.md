@@ -1,11 +1,15 @@
 # Horizon on Android
 
-An early port: an app that downloads Minecraft, prepares it on the phone and plays single-player worlds with touch
-controls. No PC is needed at any step.
+An early port: the launcher as an app that downloads Minecraft, prepares it on the phone and plays single-player worlds
+with touch controls. No PC is needed at any step.
 
 ## What the app does
 
-1. **Setup** (`SetupActivity` and the program `horizon-android-setup`), once per Minecraft version:
+The app is the desktop launcher in its [Glass](design-system.md#glass) look: instances, worlds, packs, screenshots, saved
+servers, the mod browser, settings. `MainActivity` and its pages draw it; everything they show and do is the launcher's own
+code, run as a program (`horizon-android-launcher`, [the commands](launcher-commands.md) with `--json`).
+
+1. **Setup** (`Setup` and the program `horizon-android-setup`), once per Minecraft version:
    - downloads the version `research-lock.json` pins from Mojang's servers: the jars, the libraries and the assets,
      each checked against its SHA-1. The APK holds none of Mojang's files;
    - downloads a Java 25 runtime for Android
@@ -27,18 +31,23 @@ android/build.sh                 # target/android/horizon.apk, for phones
 android/build.sh x86_64          # for the emulator
 ```
 
-It needs a JDK 17 or newer, but no Gradle, Android Studio or Minecraft files. `adb install -r target/android/horizon.apk`
+It needs a JDK 17 or newer, but no Gradle, Android Studio or Minecraft files. `HORIZON_ANDROID_GAME` takes an already built
+`libhorizon_android.so`, for work on the app alone. `adb install -r target/android/horizon.apk`
 installs it, or open the APK on the phone. Updates need the same signing key: `HORIZON_ANDROID_KEYSTORE`.
 
 | Part | Where |
 |---|---|
 | The activities and the manifest | `android/app` |
 | The game's entry, `android_main` | `android/rust/horizon-android` |
+| The launcher's commands, a program without its window | `android/rust/horizon-android-launcher`, `launcher/src/cli.rs` |
 | Setup, a plain program that also runs on a desktop | `android/rust/horizon-android-setup` |
 | Touch controls, suspend and resume | `game/interface/android_*.rs`, `window_handler.rs` (`target_os = "android"`) |
 
 The game's files are in the app's private folder: `resources/`, `game/` (saves, `options.txt`) and `home/` (logs).
-**Uninstalling the app deletes the worlds.** "Copy log" on the first screen copies the setup's lines and `latest.log`.
+`launcher/` is the
+launcher's data folder, with a `trash/` of its own: Android has none. An instance plays from `play/<id>/`, links to the
+resources, its own folder and `home/`. **Uninstalling the app deletes the worlds** (a world's menu backs it up to a file).
+"Copy log" on the Log tab copies the setup's lines and `latest.log`.
 
 ## Limits
 
@@ -48,5 +57,7 @@ The game's files are in the app's private folder: `resources/`, `game/` (saves, 
   without the sign-in and its ownership check.
 - **It targets API 28,** because newer targets may not run a downloaded program (the Java runtime). It installs by hand,
   not from Google Play.
-- **WebAssembly and native mods don't load:** the guest stack check doesn't know Android, and there is no compiler.
+- **WebAssembly and native mods don't load:** the guest stack check doesn't know Android, and there is no compiler. The
+  mod browser marks them and doesn't install them; content mods and packs install as on a desktop.
+- **No hosted servers, Java instances or game versions to choose:** the game is part of the app and updates with it.
 - **Controllers aren't connected yet.** `android_gamepad.rs` reads them, but nothing feeds it.
