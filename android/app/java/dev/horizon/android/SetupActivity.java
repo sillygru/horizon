@@ -141,9 +141,9 @@ public final class SetupActivity extends Activity {
         Map<String, String> env = builder.environment();
         env.put("HOME", files.getPath());
         env.put("TMPDIR", getCacheDir().getPath());
-        // The Java runtime's own libraries, and the C++ library it leaves to the app.
-        String java = files + "/setup/java/lib";
-        env.put("LD_LIBRARY_PATH", java + ":" + java + "/server:" + libraries);
+        // The Java runtime leaves the C++ library to the app; setup adds the runtime's own.
+        env.put("LD_LIBRARY_PATH", libraries);
+        env.remove("JAVA_HOME");
         ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
         getSystemService(ActivityManager.class).getMemoryInfo(memory);
         if (memory.totalMem < ROOMY_BYTES) {

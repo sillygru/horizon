@@ -20,6 +20,7 @@ use fetch::{Checksum, Download, Fetcher};
 use serde_json::Value;
 use std::fs;
 use std::io::{BufReader, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -237,6 +238,12 @@ impl Setup {
     fn java_files(&self, fetcher: &Fetcher) -> Result<()> {
         let progress = span(550.0, 620.0);
         let done = self.java.join("unpacked");
+        // The first test build renamed the program; give it its name back.
+        let renamed = self.java.join("bin/java-android");
+        if renamed.is_file() {
+            let java = self.java.join("bin/java");
+            fs::rename(&renamed, &java).map_err(|e| at(&java, e))?;
+        }
         if done.is_file() {
             return Ok(());
         }
@@ -253,32 +260,51 @@ impl Setup {
         progress(0.5);
         remove(&self.java)?;
         unpack_tar_xz(&archive.path, &self.java)?;
-        self.wrap_java()?;
         fs::write(&done, "").map_err(|e| at(&done, e))?;
         remove(&archive.path)?;
         progress(1.0);
         Ok(())
     }
 
-    /// Android has no `/tmp` and an app no home folder. `horizon-prepare` clears the variables a
-    /// JVM reads options from, so `bin/java` is a script that adds them.
-    fn wrap_java(&self) -> Result<()> {
+    /// The Java home `horizon-prepare` is given: scripts that start the runtime's `java` and
+    /// `javac` with what they need on Android. It has no `/tmp` and an app no home folder, and
+    /// `horizon-prepare` clears the variables a JVM reads options from.
+    ///
+    /// The runtime finds its files by its program name: only one called `java` uses its own path,
+    /// any other takes `JAVA_HOME`. It starts itself again, as `bin/java`, unless its folders come
+    /// first in `LD_LIBRARY_PATH` in just this order.
+    fn java_home(&self) -> Result<PathBuf> {
         if !cfg!(target_os = "android") {
-            return Ok(());
+            return Ok(self.java.clone());
         }
-        let bin = self.java.join("bin");
-        let (java, real) = (bin.join("java"), bin.join("java-android"));
-        let tmp = self.java.join("tmp");
-        fs::create_dir_all(&tmp).map_err(|e| at(&tmp, e))?;
-        fs::rename(&java, &real).map_err(|e| at(&java, e))?;
-        let script = format!(
-            "#!/system/bin/sh\nexec '{}' '-Djava.io.tmpdir={tmp}' '-Duser.home={tmp}' \"$@\"\n",
-            real.display(),
-            tmp = tmp.display(),
-        );
-        fs::write(&java, script).map_err(|e| at(&java, e))?;
-        let mode = fs::metadata(&real).map_err(|e| at(&real, e))?.permissions();
-        fs::set_permissions(&java, mode).map_err(|e| at(&java, e))
+        let home = self.work.join("java-home");
+        let (bin, tmp) = (home.join("bin"), home.join("tmp"));
+        for dir in [&bin, &tmp] {
+            fs::create_dir_all(dir).map_err(|e| at(dir, e))?;
+        }
+        let (java, tmp) = (self.java.display(), tmp.display());
+        for (name, options) in [
+            (
+                "java",
+                format!("-XX:-UsePerfData '-Djava.io.tmpdir={tmp}' '-Duser.home={tmp}'"),
+            ),
+            (
+                "javac",
+                format!("-J-XX:-UsePerfData '-J-Djava.io.tmpdir={tmp}' '-J-Duser.home={tmp}'"),
+            ),
+        ] {
+            let script = format!(
+                "#!/system/bin/sh\n\
+                 export JAVA_HOME='{java}'\n\
+                 export LD_LIBRARY_PATH='{java}/lib/server:{java}/lib':\"$LD_LIBRARY_PATH\"\n\
+                 exec '{java}/bin/{name}' {options} \"$@\"\n"
+            );
+            let path = bin.join(name);
+            fs::write(&path, script).map_err(|e| at(&path, e))?;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o700))
+                .map_err(|e| at(&path, e))?;
+        }
+        Ok(home)
     }
 
     fn prepare(&self, version: &str) -> Result<()> {
@@ -290,7 +316,7 @@ impl Setup {
             import: true,
             minecraft_dir: Some(self.minecraft.clone()),
             server_jar: Some(self.server_jar()),
-            java_home: Some(self.java.clone()),
+            java_home: Some(self.java_home()?),
             inputs: inputs.clone(),
             output: Some(self.resources.clone()),
         };
