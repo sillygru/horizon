@@ -24,6 +24,8 @@ import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -216,20 +218,30 @@ public final class SetupActivity extends Activity {
         }
     }
 
-    /** The setup's lines, then the end of the game's own log, for a bug report. */
+    /** The setup's lines, how the game ended, its newest crash report and the end of its log. */
     private void copyLog() {
         StringBuilder text = new StringBuilder(String.join("\n", log));
-        File latest = new File(getFilesDir(), "home/logs/latest.log");
+        text.append(CrashRecord.read(this));
+        File home = new File(getFilesDir(), "home");
+        File[] reports = new File(home, "crash-reports").listFiles();
+        if (reports != null && reports.length > 0) {
+            append(text, Collections.max(Arrays.asList(reports),
+                    Comparator.comparingLong(File::lastModified)));
+        }
+        append(text, new File(home, "logs/latest.log"));
+        getSystemService(ClipboardManager.class)
+                .setPrimaryClip(ClipData.newPlainText("Horizon", text));
+        Toast.makeText(this, R.string.log_copied, Toast.LENGTH_SHORT).show();
+    }
+
+    private static void append(StringBuilder text, File file) {
         try {
-            List<String> lines = Files.readAllLines(latest.toPath());
-            text.append("\n--- latest.log\n").append(String.join("\n",
+            List<String> lines = Files.readAllLines(file.toPath());
+            text.append("\n--- ").append(file.getName()).append('\n').append(String.join("\n",
                     lines.subList(Math.max(0, lines.size() - LOG_LINES), lines.size())));
         } catch (IOException e) {
             // The game has not run yet.
         }
-        getSystemService(ClipboardManager.class)
-                .setPrimaryClip(ClipData.newPlainText("Horizon", text));
-        Toast.makeText(this, R.string.log_copied, Toast.LENGTH_SHORT).show();
     }
 
     @Override
