@@ -2,12 +2,17 @@
 //! `NativeActivity` in a process of its own, loads it and says in the environment where the app's
 //! files are; android-activity then calls [`android_main`] on a thread of its own, which starts the
 //! game the way `horizon-client`'s `main` does.
-#![cfg(target_os = "android")]
 
+#[cfg(any(target_os = "android", test))]
+mod thread_keys;
+
+#[cfg(target_os = "android")]
 use horizon_client::entry::{self, AndroidApp};
+#[cfg(target_os = "android")]
 use std::path::PathBuf;
 
 /// Starts the game. When it returns the activity finishes, and `GameActivity` ends the process.
+#[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: AndroidApp) {
     let Some(files) = std::env::var_os("HORIZON_ANDROID_FILES").map(PathBuf::from) else {
