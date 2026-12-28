@@ -1,0 +1,28 @@
+//! The launcher on Android: `horizon-launcher`'s own commands, without its window. The app
+//! (android/app) runs it as a program and draws what it prints as JSON. Everything it does is the
+//! desktop launcher's code; this file only names the pieces `main.rs` there puts together.
+//!
+//! LGPL-3.0-or-later like the launcher, and a program of its own: the game doesn't link it.
+#[path = "../../../../launcher/src/cli.rs"]
+mod cli;
+#[path = "../../../../launcher/src/cli_tools.rs"]
+mod cli_tools;
+#[path = "../../../../launcher/src/developer_play.rs"]
+mod developer_play;
+#[path = "../../../../launcher/src/game_tools.rs"]
+mod game_tools;
+#[path = "../../../../launcher/src/mcp.rs"]
+mod mcp;
+#[path = "../../../../launcher/src/perf.rs"]
+mod perf;
+
+use horizon_launcher::{account, backend, i18n, instances};
+
+mod startup {
+    /// An app updates as an APK, so no earlier program waits to be deleted.
+    pub(super) fn cleanup_updates() {}
+}
+
+fn main() {
+    std::process::exit(cli::run().unwrap_or(2));
+}

@@ -1,0 +1,114 @@
+package dev.horizon.android;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+import org.json.JSONException;
+import org.json.JSONTokener;
+
+/**
+ * Runs the launcher's own commands (horizon-android-launcher, docs/launcher-commands.md) and hands
+ * back the JSON they print. Answers arrive on the UI thread.
+ */
+final class Launcher {
+    interface Answer {
+        /** {@code json} is a JSONObject, JSONArray or null; {@code error} is null on success. */
+        void got(Object json, String error);
+    }
+
+    private final Context context;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    /** Reading may overlap; commands that change files wait for each other. */
+    private final ExecutorService reads = Executors.newFixedThreadPool(3);
+    private final ExecutorService writes = Executors.newSingleThreadExecutor();
+
+    Launcher(Context context) {
+        this.context = context.getApplicationContext();
+    }
+
+    static File home(Context context) {
+        return new File(context.getFilesDir(), "launcher");
+    }
+
+    void read(Answer answer, String... args) {
+        reads.execute(() -> run(answer, line -> { }, args));
+    }
+
+    /** {@code progress} gets each line the command says while it works. */
+    void change(Answer answer, Consumer<String> progress, String... args) {
+        writes.execute(() -> run(answer, line -> ui.post(() -> progress.accept(line)), args));
+    }
+
+    private void run(Answer answer, Consumer<String> progress, String... args) {
+        List<String> command = new ArrayList<>(Arrays.asList(
+                context.getApplicationInfo().nativeLibraryDir + "/libhorizon_launcher.so",
+                "--json"));
+        command.addAll(Arrays.asList(args));
+        File files = context.getFilesDir();
+        ProcessBuilder builder = new ProcessBuilder(command).directory(files);
+        Map<String, String> env = builder.environment();
+        env.put("HOME", files.getPath());
+        env.put("TMPDIR", context.getCacheDir().getPath());
+        env.put("HORIZON_LAUNCHER_HOME", home(context).getPath());
+        // The worlds and options the first versions of this app made stay where they are.
+        env.put("HORIZON_HOME", new File(files, "game").getPath());
+        env.put("HORIZON_LAUNCHER_NO_SELF_UPDATE", "1");
+        Object json = null;
+        String error = null;
+        try {
+            Process process = builder.start();
+            process.getOutputStream().close();
+            StringBuilder said = new StringBuilder();
+            Thread errors = new Thread(() -> lines(process.getErrorStream(), line -> {
+                said.append(line).append('\n');
+                progress.accept(line);
+            }), "launcher-stderr");
+            errors.start();
+            StringBuilder out = new StringBuilder();
+            lines(process.getInputStream(), line -> out.append(line).append('\n'));
+            int code = process.waitFor();
+            errors.join();
+            if (code != 0) {
+                error = reason(said.toString(), code);
+            } else if (out.length() > 0) {
+                json = new JSONTokener(out.toString()).nextValue();
+            }
+        } catch (IOException | InterruptedException | JSONException e) {
+            error = e.toString();
+        }
+        Object got = json;
+        String why = error;
+        ui.post(() -> answer.got(got, why));
+    }
+
+    private static void lines(InputStream from, Consumer<String> each) {
+        try (BufferedReader reader =
+                new BufferedReader(new InputStreamReader(from, StandardCharsets.UTF_8))) {
+            for (String line; (line = reader.readLine()) != null; ) {
+                each.accept(line);
+            }
+        } catch (IOException e) {
+            each.accept(e.toString());
+        }
+    }
+
+    /** The command's {@code error: } message, or all it said. */
+    private static String reason(String said, int code) {
+        int at = said.lastIndexOf("error: ");
+        String text = (at < 0 ? said : said.substring(at + 7)).trim();
+        return text.isEmpty() ? "exit code " + code : text;
+    }
+}
