@@ -224,6 +224,10 @@ mod tests {
         // `scope` can return before the threads' destructors have run.
         for _ in 0..1000 {
             if ENDED.load(Ordering::Relaxed) == 501_500 {
+                for key in keys {
+                    // SAFETY: the threads that used the key have ended.
+                    assert_eq!(unsafe { delete(key) }, 0);
+                }
                 return;
             }
             std::thread::sleep(std::time::Duration::from_millis(5));
