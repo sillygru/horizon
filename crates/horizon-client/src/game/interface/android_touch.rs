@@ -154,6 +154,10 @@ impl Game<'_> {
             self.touch_play.controls.ignore(touch.id);
             return;
         }
+        if touch.phase == TouchPhase::Cancelled {
+            self.touch_play.controls.cancel(touch.id);
+            return;
+        }
         let (started, ended) = match touch.phase {
             TouchPhase::Started => (true, false),
             TouchPhase::Moved => (false, false),
