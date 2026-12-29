@@ -22,7 +22,9 @@ ORIGINAL_JDK_TOOLS = {
     "tools/JavaCharacterTables.java",
     "tests/java/JfrFixture.java",
     # The Android app's own screens (docs/android.md): original, on the public Android API only.
+    "android/app/java/dev/horizon/android/Build.java",
     "android/app/java/dev/horizon/android/CrashRecord.java",
+    "android/app/java/dev/horizon/android/FilesProvider.java",
     "android/app/java/dev/horizon/android/GameActivity.java",
     "android/app/java/dev/horizon/android/HomePage.java",
     "android/app/java/dev/horizon/android/Flow.java",
@@ -38,6 +40,9 @@ ORIGINAL_JDK_TOOLS = {
     "android/app/java/dev/horizon/android/SettingsPage.java",
     "android/app/java/dev/horizon/android/Setup.java",
     "android/app/java/dev/horizon/android/Sheet.java",
+    "android/app/java/dev/horizon/android/Touch.java",
+    "android/app/java/dev/horizon/android/TouchActivity.java",
+    "android/app/java/dev/horizon/android/Typing.java",
     "android/app/java/dev/horizon/android/Ui.java",
     # HISTORY-ONLY: this original comparison driver is no longer in the current tree.
     # Keep its old path allowed so --history/--pre-push accept its legitimate historical addition.

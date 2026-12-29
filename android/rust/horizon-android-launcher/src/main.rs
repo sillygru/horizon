@@ -25,11 +25,28 @@ mod startup {
     pub(super) fn cleanup_updates() {}
 }
 
+/// The app's Stop button ends this process alone. The compilers it started end with it.
+fn stop_together() {
+    extern "C" fn stop(_: libc::c_int) {
+        // SAFETY: kill may be called in a handler, and 0 is this process's own group, made below.
+        unsafe { libc::kill(0, libc::SIGKILL) };
+    }
+    // SAFETY: plain calls on this process, before it has threads or children. Without a group of
+    // its own the handler stays away, as the app would be in the one it ends.
+    unsafe {
+        if libc::setpgid(0, 0) == 0 {
+            let stop: extern "C" fn(libc::c_int) = stop;
+            libc::signal(libc::SIGTERM, stop as libc::sighandler_t);
+        }
+    }
+}
+
 fn main() {
     // Cargo starts this program in the compiler's place while it builds mods with crates.
     if let Some(code) = horizon_launcher::native_mods::internals_rustc_wrapper() {
         std::process::exit(code);
     }
+    stop_together();
     if let Err(error) = kit::native_build() {
         eprintln!("error: {error}");
         std::process::exit(1);

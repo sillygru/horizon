@@ -77,7 +77,11 @@ public final class FilesProvider extends DocumentsProvider {
         MatrixCursor all = new MatrixCursor(columns != null ? columns : DOCUMENTS);
         String[] names = file(id).list();
         for (String name : names == null ? new String[0] : names) {
-            row(all, child(id, name));
+            try {
+                row(all, child(id, name));
+            } catch (FileNotFoundException e) {
+                // A link that leads out of the game folder.
+            }
         }
         all.setNotificationUri(getContext().getContentResolver(), children(id));
         return all;

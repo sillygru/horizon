@@ -334,7 +334,9 @@ impl Game<'_> {
             && self.touch_wants_keyboard()
             && let Some(window) = &self.window
         {
-            window.set_ime_allowed(true);
+            if !horizon_client::typing::show(true) {
+                window.set_ime_allowed(true);
+            }
         }
     }
 

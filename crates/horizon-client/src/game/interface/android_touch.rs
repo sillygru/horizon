@@ -581,6 +581,10 @@ mod tests {
         touching(|game| {
             game.touch_settings.mode = Mode::Tap;
             (game.yaw, game.pitch) = (0.0, 0.0);
+            // The field of view opens from nothing over the first ticks.
+            for _ in 0..20 {
+                game.tick_fov();
+            }
             game.poll_pads(&NoEventLoop);
             assert!(game.touch_hides_crosshair());
             // Right of the middle and below it. Facing south, right is west.

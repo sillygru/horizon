@@ -41,6 +41,9 @@ PojavLauncher runs the Java game itself through a desktop OpenGL layer. Here Jav
   `touch/layout.rs` defines it. In the tap modes a finger on the world is the aim (`android_touch.rs`).
 - **Controllers:** a `NativeActivity` gets their events in the queue with the touches, and winit drops them.
   `controllers.rs` takes them out of the queue before winit sees them.
+- **Text:** `Typing.java` is a text box the keyboard types into; the game gets its changes (`typing`, `keyboard.rs`).
+- **Vibration:** the game's controller vibration, with its settings, on the controller or, when the player touches the
+  screen, on the phone (`gamepad::platform::vibrate`, `GameActivity.vibrate`).
 
 ## Files
 

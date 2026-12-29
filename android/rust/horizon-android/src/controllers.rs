@@ -3,9 +3,9 @@
 //! the queue through `AInputQueue_getEvent`, so this library has a function of that name in front of
 //! Android's: it keeps the controllers' events for `gamepad::platform`, and hands on the rest.
 
+use crate::java;
 use horizon_client::android_gamepad::{self, Devices};
-use horizon_client::entry::AndroidApp;
-use horizon_client::gamepad::{GlyphStyle, platform};
+use horizon_client::gamepad::{GlyphStyle, Pulse, platform};
 use std::ffi::{c_char, c_int, c_void};
 use std::sync::{LazyLock, Mutex, OnceLock, PoisonError};
 
@@ -40,7 +40,6 @@ unsafe extern "C" {
 
 type GetEvent = unsafe extern "C" fn(*mut c_void, *mut *mut Event) -> i32;
 
-static APP: OnceLock<AndroidApp> = OnceLock::new();
 static PADS: LazyLock<Mutex<Pads>> = LazyLock::new(Mutex::default);
 
 #[derive(Default)]
@@ -50,9 +49,25 @@ struct Pads {
     current: Option<i32>,
 }
 
-/// Lets a controller's name and maker be asked for.
-pub fn start(app: &AndroidApp) {
-    let _ = APP.set(app.clone());
+/// Lets the game vibrate the controller or the phone.
+pub fn start() {
+    platform::on_vibrate(vibrate);
+}
+
+/// `GameActivity.vibrate`, with the stronger of the pulse's two motors: a phone has one.
+fn vibrate(pulse: Pulse, on_pad: bool) {
+    let level = (pulse.strong.max(pulse.weak).clamp(0.0, 1.0) * 255.0).round() as i32;
+    let millis = pulse.millis.min(5000) as i32;
+    if level == 0 || millis == 0 {
+        return;
+    }
+    let pad = PADS.lock().unwrap_or_else(PoisonError::into_inner).current;
+    let device = pad.filter(|_| on_pad).unwrap_or(-1);
+    let arguments = [millis.into(), level.into(), device.into()];
+    java::activity(|env, activity| {
+        env.call_method(activity, "vibrate", "(III)V", &arguments)?
+            .v()
+    });
 }
 
 fn androids() -> GetEvent {
@@ -141,11 +156,7 @@ unsafe fn take(event: *const Event) -> bool {
 
 /// What Android's `InputDevice` says of the controller.
 fn describe(id: i32) -> Option<(GlyphStyle, String)> {
-    let vm = APP.get()?.vm_as_ptr();
-    // SAFETY: the pointer is the process's Java VM, which lives as long as it does.
-    let vm = unsafe { jni::JavaVM::from_raw(vm.cast()) }.ok()?;
-    let mut env = vm.attach_current_thread().ok()?;
-    let asked = env.with_local_frame(8, |env| -> jni::errors::Result<_> {
+    java::activity(|env, _| {
         let device = env
             .call_static_method(
                 "android/view/InputDevice",
@@ -162,9 +173,5 @@ fn describe(id: i32) -> Option<(GlyphStyle, String)> {
         let name: String = env.get_string(&name.into())?.into();
         let number = |n: i32| u16::try_from(n).ok().filter(|n| *n != 0);
         Ok((GlyphStyle::of_device(number(vendor), number(product)), name))
-    });
-    if asked.is_err() {
-        let _ = env.exception_clear();
-    }
-    asked.ok()
+    })
 }

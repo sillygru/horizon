@@ -3,12 +3,16 @@ package dev.horizon.android;
 import android.app.NativeActivity;
 import android.os.Bundle;
 import android.os.Process;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.view.Display;
+import android.view.InputDevice;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import java.io.File;
 import java.io.IOException;
@@ -27,6 +31,7 @@ public final class GameActivity extends NativeActivity {
     private static final String BUILT_LIBRARY = "horizon-client";
 
     private ClassLoader builtLoader;
+    private Typing typing;
 
     /**
      * The game's thread is a Rust thread, 2 MiB by default. Mods run on it, and need what
@@ -45,6 +50,7 @@ public final class GameActivity extends NativeActivity {
                     instance != null ? instance : files.getPath(), true);
             // The app's touch controls are every instance's.
             File touch = Touch.file(this);
+            new File(instance != null ? instance : files.getPath(), "game").mkdirs();
             if (touch.isFile()) {
                 Files.copy(touch.toPath(), new File(instance != null ? instance : files.getPath(),
                         "game/" + Touch.FILE).toPath(), StandardCopyOption.REPLACE_EXISTING);
@@ -75,6 +81,29 @@ public final class GameActivity extends NativeActivity {
         }
         getWindow().getAttributes().preferredRefreshRate = fastest();
         super.onCreate(state);
+        typing = new Typing(this, new Typing.Into() {
+            @Override
+            public void typed(int back, String text) {
+                GameActivity.typed(back, text);
+            }
+
+            @Override
+            public void enter() {
+                GameActivity.enter();
+            }
+        });
+        addContentView(typing, new ViewGroup.LayoutParams(1, 1));
+    }
+
+    // horizon-android's keyboard.rs: it registers these two before the game asks for a keyboard,
+    // and calls the third from the game's thread.
+    private static native void typed(int back, String text);
+
+    private static native void enter();
+
+    @SuppressWarnings("unused")
+    void keyboard(boolean shown) {
+        runOnUiThread(() -> typing.show(shown));
     }
 
     /** The screen's fastest rate at the size it has now: phones keep a game at 60 Hz unasked. */
@@ -96,6 +125,19 @@ public final class GameActivity extends NativeActivity {
             holder.getSurface().setFrameRate(fastest(), Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
         }
         super.surfaceCreated(holder);
+    }
+
+    /**
+     * What the player feels: on the controller {@code device}, or without one on the phone. The
+     * game's thread calls it (horizon-android, controllers.rs); {@code level} is 1 to 255.
+     */
+    @SuppressWarnings("unused")
+    void vibrate(int millis, int level, int device) {
+        InputDevice pad = device >= 0 ? InputDevice.getDevice(device) : null;
+        Vibrator motor = pad != null ? pad.getVibrator() : getSystemService(Vibrator.class);
+        if (motor != null && motor.hasVibrator()) {
+            motor.vibrate(VibrationEffect.createOneShot(millis, level));
+        }
     }
 
     /** NativeActivity asks its class loader where its library is, and lets it load from there. */
