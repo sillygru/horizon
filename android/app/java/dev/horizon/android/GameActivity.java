@@ -32,6 +32,8 @@ public final class GameActivity extends NativeActivity {
 
     private ClassLoader builtLoader;
     private Typing typing;
+    private Gyro gyro;
+    private boolean front;
 
     /**
      * The game's thread is a Rust thread, 2 MiB by default. Mods run on it, and need what
@@ -104,6 +106,40 @@ public final class GameActivity extends NativeActivity {
     @SuppressWarnings("unused")
     void keyboard(boolean shown) {
         runOnUiThread(() -> typing.show(shown));
+    }
+
+    // horizon-android's gyro.rs registers the first, then calls the second.
+    private static native void turned(float yaw, float pitch);
+
+    @SuppressWarnings("unused")
+    void gyro() {
+        runOnUiThread(() -> {
+            Touch touch = new Touch(this);
+            if (touch.on(Touch.GYRO, false)) {
+                gyro = new Gyro(this, touch.number(Touch.GYRO_SPEED), GameActivity::turned);
+                if (front) {
+                    gyro.start();
+                }
+            }
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        front = true;
+        if (gyro != null) {
+            gyro.start();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        front = false;
+        if (gyro != null) {
+            gyro.stop();
+        }
+        super.onPause();
     }
 
     /** The screen's fastest rate at the size it has now: phones keep a game at 60 Hz unasked. */

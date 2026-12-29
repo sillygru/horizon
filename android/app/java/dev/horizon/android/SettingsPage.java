@@ -169,6 +169,12 @@ final class SettingsPage extends Page {
         card.addView(ui.listRow(null, s(R.string.touch_layout), s(R.string.touch_layout_row), null,
                 () -> app.startActivity(new android.content.Intent(app, TouchActivity.class))));
         slider(card, touch, "sensitivity", R.string.touch_sensitivity, 10, 300);
+        if (Gyro.has(app)) {
+            toggle(card, touch, Touch.GYRO, false, R.string.touch_gyro);
+            if (touch.on(Touch.GYRO, false)) {
+                slider(card, touch, Touch.GYRO_SPEED, R.string.touch_gyro_speed, 25, 400);
+            }
+        }
         slider(card, touch, "button_scale", R.string.touch_scale, 50, 200);
         toggle(card, touch, "dynamic_joystick", false, R.string.touch_dynamic);
         toggle(card, touch, "sprint_with_joystick", false, R.string.touch_rim_sprint);

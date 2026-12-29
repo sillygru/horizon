@@ -288,6 +288,21 @@ public final class MainActivity extends Activity {
         }, line -> { }, args);
     }
 
+    /** Work on the mods' files that the launcher has no command for. */
+    interface FileWork {
+        void run() throws IOException;
+    }
+
+    void mods(int done, FileWork work) {
+        try {
+            work.run();
+            say(getString(done));
+        } catch (IOException e) {
+            say(e.getMessage());
+        }
+        pages[page].opened();
+    }
+
     /** Says something above the bar for as long as it takes to read. A tap copies a long one. */
     void say(CharSequence text) {
         notice(text);
@@ -448,12 +463,7 @@ public final class MainActivity extends Activity {
                     () -> {
                         sheet.close();
                         if (file.getName().endsWith(".hmod")) {
-                            try {
-                                Build.add(file, home());
-                                say(getString(R.string.imported));
-                            } catch (IOException e) {
-                                say(e.toString());
-                            }
+                            mods(R.string.imported, () -> Build.add(file, home()));
                             refresh();
                             return;
                         }

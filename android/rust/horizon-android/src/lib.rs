@@ -9,6 +9,8 @@ mod thread_keys;
 #[cfg(target_os = "android")]
 mod controllers;
 #[cfg(target_os = "android")]
+mod gyro;
+#[cfg(target_os = "android")]
 mod java;
 #[cfg(target_os = "android")]
 mod keyboard;
@@ -41,6 +43,7 @@ fn android_main(app: AndroidApp) {
     java::start(&app);
     controllers::start();
     keyboard::start();
+    gyro::start();
     entry::set_android_app(app);
     // As horizon-game's `main` starts it, minus the main-stack check (GameActivity sizes this
     // thread's stack) and the compile child, which an app can't run.

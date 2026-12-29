@@ -3,7 +3,7 @@
 //! `PadState` the pad path already merges; the built-in buttons fire
 //! their labeled actions directly, so controller rebindings cannot
 //! rename them, and pause is Escape. Camera drags turn through
-//! `look_turn`, hotbar taps select a slot, and custom buttons, the player's from `horizon-touch.json` and mods'
+//! `look_turn`, as the phone's own turning does (`tilt`), hotbar taps select a slot, and custom buttons, the player's from `horizon-touch.json` and mods'
 //! through the merged feed, drain as key and action tokens.
 //!
 //! Last device wins: a touch press makes touch the active input and the
@@ -18,8 +18,7 @@
 //! itself does not turn. In third person the crosshair's buttons come back.
 //!
 //! Out of this slice, named gaps: the layout editor in the game (6a/6b/11c;
-//! the Android app has one), aux keys and touch keyboard (9b), and gyro aim
-//! (12).
+//! the Android app has one), and aux keys and touch keyboard (9b).
 use super::{Game, Screen};
 use horizon_client::actions::Action;
 use horizon_client::gamepad::{Button, PadState};
@@ -189,6 +188,8 @@ impl Game<'_> {
             && self.screen == Screen::Playing
             && !self.screen_over_playing()
             && self.player.is_some();
+        // Taken on a screen too: how the phone moved meanwhile must not turn the view after it.
+        let [yaw, pitch] = horizon_client::tilt::take();
         if !self.touch_play_active()
             || !playing
             || !self.focused
@@ -203,6 +204,9 @@ impl Game<'_> {
         let size = self.play_touch_surface();
         self.touch_refresh(size);
         self.touch_sync_flags();
+        if [yaw, pitch] != [0.0; 2] {
+            self.look_turn(yaw / 0.15, pitch / 0.15);
+        }
         let state = self.touch_play.controls.poll_state();
         let tapped = self.touch_play.controls.take_tap().is_some();
         if self
@@ -599,6 +603,26 @@ mod tests {
             game.ticks += 1;
             game.poll_pads(&NoEventLoop);
             assert_eq!(game.touch_aim(), None);
+        });
+    }
+
+    #[test]
+    #[ignore = "daily"]
+    fn turning_the_phone_turns_the_view_while_playing() {
+        touching(|game| {
+            (game.yaw, game.pitch) = (0.0, 0.0);
+            horizon_client::tilt::turn(20.0, 10.0);
+            horizon_client::tilt::turn(10.0, 5.0);
+            game.poll_pads(&NoEventLoop);
+            assert!((game.yaw - 30.0).abs() < 0.01, "{}", game.yaw);
+            assert!((game.pitch - 15.0).abs() < 0.01, "{}", game.pitch);
+            // Moved with a screen open: the view stays, then and after it.
+            game.screen = super::Screen::Chat;
+            horizon_client::tilt::turn(40.0, 0.0);
+            game.poll_pads(&NoEventLoop);
+            game.screen = super::Screen::Playing;
+            game.poll_pads(&NoEventLoop);
+            assert!((game.yaw - 30.0).abs() < 0.01, "{}", game.yaw);
         });
     }
 

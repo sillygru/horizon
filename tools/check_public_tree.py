@@ -26,6 +26,7 @@ ORIGINAL_JDK_TOOLS = {
     "android/app/java/dev/horizon/android/CrashRecord.java",
     "android/app/java/dev/horizon/android/FilesProvider.java",
     "android/app/java/dev/horizon/android/GameActivity.java",
+    "android/app/java/dev/horizon/android/Gyro.java",
     "android/app/java/dev/horizon/android/HomePage.java",
     "android/app/java/dev/horizon/android/Flow.java",
     "android/app/java/dev/horizon/android/Launcher.java",

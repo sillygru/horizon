@@ -1,5 +1,8 @@
 package dev.horizon.android;
 
+import android.content.ClipData;
+import android.content.Intent;
+import android.net.Uri;
 import android.text.format.DateUtils;
 import android.text.format.Formatter;
 import android.view.Gravity;
@@ -361,8 +364,13 @@ final class HomePage extends Page {
                                 about("packs", "add", f.getPath())))));
                 break;
             case MODS:
-                card.addView(bar(R.drawable.glass_search_01, R.string.find_mods,
+                LinearLayout both = ui.row(8);
+                both.setGravity(Gravity.END);
+                both.addView(ui.quiet(R.drawable.glass_plus_sign, s(R.string.add_mod),
+                        this::addMod));
+                both.addView(ui.quiet(R.drawable.glass_search_01, s(R.string.find_mods),
                         () -> app.open(1)));
+                card.addView(Ui.wide(both));
                 break;
             default:
                 break;
@@ -381,6 +389,12 @@ final class HomePage extends Page {
             }
             card.addView(row(row, on));
             shown++;
+        }
+        if (tab == MODS) {
+            for (File mod : Build.others(app.home(), rows)) {
+                card.addView(file(mod, on));
+                shown++;
+            }
         }
         if (shown == 0) {
             card.addView(note(s(new int[] {R.string.no_mods, R.string.no_worlds,
@@ -427,6 +441,44 @@ final class HomePage extends Page {
                         () -> remove(text(row, "title"),
                                 about("packs", "remove", file, "--kind", kind)));
         }
+    }
+
+    /** A mod from a file or GitHub: the launcher's list has only what its browser installed. */
+    private View file(File mod, String[] on) {
+        String id = Build.id(mod);
+        String name = null;
+        String version = null;
+        try {
+            String manifest = Build.manifest(mod);
+            name = Build.field(manifest, "name", "[^\"]+");
+            version = Build.field(manifest, "version", "[^\"]+");
+        } catch (IOException e) {
+            version = e.getMessage();
+        }
+        String title = name != null ? name : id;
+        boolean active = Arrays.asList(on).contains(id);
+        return ui.listRow(null, title, version, ui.toggle(active, title, () -> app.mods(
+                active ? R.string.turned_off : R.string.turned_on,
+                () -> Build.turn(app.home(), id, !active))),
+                () -> new Sheet(ui, title, null).action(R.drawable.glass_delete_02,
+                        s(R.string.remove), true, () -> app.mods(R.string.removed,
+                                () -> Build.remove(mod, app.home()))).show());
+    }
+
+    private void addMod() {
+        Sheet sheet = new Sheet(ui, s(R.string.add_mod), null)
+                .action(R.drawable.glass_package_01, s(R.string.mod_file), false, () ->
+                        app.pick(f -> app.mods(R.string.added, () -> Build.add(f, app.home()))));
+        if (Build.possible(app)) {
+            sheet.action(R.drawable.glass_globe_02, s(R.string.mod_github), false, () ->
+                    Sheet.ask(ui, R.string.mod_github, R.string.mod_github_hint, "",
+                            R.string.install, url -> new Build(app).trusted(() -> {
+                                app.busy(s(R.string.installing));
+                                app.change(R.string.installed, about("mods", "add-github", url,
+                                        "--trust-native-code"));
+                            })));
+        }
+        sheet.show();
     }
 
     private void remove(String name, String... command) {
@@ -555,7 +607,11 @@ final class HomePage extends Page {
     // The log.
 
     private void log(LinearLayout card) {
-        card.addView(bar(R.drawable.glass_copy_01, R.string.copy_log, this::copyLog));
+        LinearLayout both = ui.row(8);
+        both.setGravity(Gravity.END);
+        both.addView(ui.quiet(R.drawable.glass_copy_01, s(R.string.copy_log), this::copyLog));
+        both.addView(ui.quiet(R.drawable.glass_upload_04, s(R.string.share_log), this::shareLog));
+        card.addView(Ui.wide(both));
         String text = tail(new File(app.getFilesDir(), "home/logs/latest.log"));
         android.widget.TextView lines = ui.text(
                 text.isEmpty() ? s(R.string.no_log) : text, 11, 75);
@@ -565,7 +621,7 @@ final class HomePage extends Page {
     }
 
     /** The setup's lines, how the game ended, its newest crash report and the end of its log. */
-    void copyLog() {
+    private String report() {
         StringBuilder text = new StringBuilder(String.join("\n", app.setup.log));
         text.append(CrashRecord.read(app));
         File home = new File(app.getFilesDir(), "home");
@@ -576,7 +632,28 @@ final class HomePage extends Page {
             text.append("\n--- ").append(newest.getName()).append('\n').append(tail(newest));
         }
         text.append("\n--- latest.log\n").append(tail(new File(home, "logs/latest.log")));
-        app.copy(text);
+        return text.toString();
+    }
+
+    void copyLog() {
+        app.copy(report());
+    }
+
+    /** Gives the log to another app as a file: a chat cuts long text off. */
+    private void shareLog() {
+        try {
+            File file = new File(app.getFilesDir(), "game/logs/horizon-log.txt");
+            file.getParentFile().mkdirs();
+            Files.write(file.toPath(), report().getBytes(StandardCharsets.UTF_8));
+            Uri uri = FilesProvider.uri(file.getName());
+            Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newRawUri(null, uri));
+            app.startActivity(Intent.createChooser(send, s(R.string.share_log)));
+        } catch (IOException e) {
+            app.say(e.toString());
+        }
     }
 
     private static String tail(File file) {

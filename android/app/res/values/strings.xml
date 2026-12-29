@@ -79,6 +79,13 @@
     <string name="back_up">Back up to a file</string>
     <string name="more_for">More for %1$s</string>
     <string name="save_copy">Save a copy</string>
+    <string name="touch_gyro">Turn the phone to look around</string>
+    <string name="touch_gyro_speed">Turning speed</string>
+    <string name="share_log">Share log</string>
+    <string name="add_mod">Add a mod</string>
+    <string name="mod_file">From a file (.hmod)</string>
+    <string name="mod_github">From GitHub</string>
+    <string name="mod_github_hint">https://github.com/owner/repo</string>
     <string name="copy_log">Copy log</string>
     <string name="mods_note">Everything you install goes into %1$s.</string>
     <string name="search_horizon">Search Horizon\'s registry</string>

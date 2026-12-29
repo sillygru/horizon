@@ -31,6 +31,12 @@ public final class FilesProvider extends DocumentsProvider {
         return true;
     }
 
+    /** The address of a file in the game folder's logs. */
+    static android.net.Uri uri(String log) {
+        return DocumentsContract.buildDocumentUri("dev.horizon.android.files",
+                ROOT + "/logs/" + log);
+    }
+
     private File base() {
         return new File(getContext().getFilesDir(), "game");
     }

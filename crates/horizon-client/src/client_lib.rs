@@ -249,6 +249,7 @@ pub use horizon_client_input::key_names;
 pub use horizon_client_input::keybinds;
 pub use horizon_client_input::keymapping;
 pub use horizon_client_input::mouse;
+pub use horizon_client_input::tilt;
 pub use horizon_client_input::typing;
 pub use horizon_client_input::window;
 pub use horizon_command as command;

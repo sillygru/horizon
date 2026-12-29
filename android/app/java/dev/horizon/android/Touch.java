@@ -17,6 +17,9 @@ import org.json.JSONObject;
  */
 final class Touch {
     static final String FILE = "horizon-touch.json";
+    /** The app's own two in that file: {@link Gyro} applies them, not the game. */
+    static final String GYRO = "gyro";
+    static final String GYRO_SPEED = "gyro_speed";
     /** Mode, whether attack and use act on the crosshair with it. */
     static final String[] MODES = {"crosshair", "tap", "dpad"};
     static final int MOVE = 0;

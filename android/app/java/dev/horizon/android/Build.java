@@ -7,7 +7,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -20,6 +22,7 @@ import org.json.JSONObject;
 final class Build {
     /** Where an instance keeps them, beside the list of its mods. */
     private static final String FOLDER = "horizon-native-mods";
+    private static final String CONTENT = "horizon-mods";
     private static final String LIST = "horizon-mods.txt";
     private static final String TRUSTED = "native-mods-trusted";
     /** The compiler, the mod kit and one build. */
@@ -72,7 +75,70 @@ final class Build {
      * does by hand. The launcher and the game check the package before they use it.
      */
     static void add(File file, File home) throws IOException {
-        String manifest;
+        String manifest = manifest(file);
+        String id = field(manifest, "id", "[a-z0-9_-]+");
+        if (id == null) {
+            throw new IOException(file.getName() + ": no id");
+        }
+        boolean isNative = java.util.regex.Pattern.compile("(?m)^\\[native").matcher(manifest)
+                .find();
+        File folder = new File(home, isNative ? FOLDER : CONTENT);
+        folder.mkdirs();
+        Files.copy(file.toPath(), new File(folder, id + ".hmod").toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        turn(home, id, true);
+    }
+
+    /** Turns a mod on or off, or with null takes it off the instance's list. */
+    static void turn(File home, String id, Boolean on) throws IOException {
+        java.nio.file.Path list = new File(home, LIST).toPath();
+        List<String> lines = Files.isRegularFile(list)
+                ? new ArrayList<>(Files.readAllLines(list)) : new ArrayList<>();
+        lines.removeIf(line -> line.startsWith("mod." + id + ":"));
+        if (on != null) {
+            lines.add("mod." + id + ":" + on);
+        }
+        Files.write(list, lines);
+    }
+
+    /** Takes a mod's file out that the launcher keeps no record of, or only of its GitHub page. */
+    static void remove(File file, File home) throws IOException {
+        String id = id(file);
+        Files.deleteIfExists(file.toPath());
+        Files.deleteIfExists(new File(file.getParentFile(), id + ".origin.json").toPath());
+        turn(home, id, null);
+    }
+
+    /** The mods in the instance's folders that aren't in {@code known}, the launcher's list. */
+    static List<File> others(File home, JSONArray known) {
+        Set<String> files = new HashSet<>();
+        for (int i = 0; i < known.length(); i++) {
+            files.add(new File(known.optJSONObject(i).optString("file")).getName());
+        }
+        List<File> all = new ArrayList<>();
+        for (String folder : new String[] {FOLDER, CONTENT}) {
+            File[] mods = new File(home, folder).listFiles();
+            for (File mod : mods == null ? new File[0] : mods) {
+                if (mod.getName().endsWith(".hmod") && !files.contains(mod.getName())) {
+                    all.add(mod);
+                }
+            }
+        }
+        return all;
+    }
+
+    static String id(File mod) {
+        return mod.getName().substring(0, mod.getName().length() - ".hmod".length());
+    }
+
+    /** A line of a mod's manifest, or null. */
+    static String field(String manifest, String name, String value) {
+        java.util.regex.Matcher found = java.util.regex.Pattern.compile(
+                "(?m)^" + name + "\\s*=\\s*\"(" + value + ")\"").matcher(manifest);
+        return found.find() ? found.group(1) : null;
+    }
+
+    static String manifest(File file) throws IOException {
         try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file)) {
             java.util.zip.ZipEntry entry = zip.getEntry("horizon-mod.toml");
             if (entry == null) {
@@ -85,25 +151,8 @@ final class Build {
                     text.write(part, 0, n);
                 }
             }
-            manifest = text.toString("UTF-8");
+            return text.toString("UTF-8");
         }
-        java.util.regex.Matcher id = java.util.regex.Pattern.compile(
-                "(?m)^id\\s*=\\s*\"([a-z0-9_-]+)\"").matcher(manifest);
-        if (!id.find()) {
-            throw new IOException(file.getName() + ": no id");
-        }
-        boolean isNative = java.util.regex.Pattern.compile("(?m)^\\[native").matcher(manifest)
-                .find();
-        File folder = new File(home, isNative ? FOLDER : "horizon-mods");
-        folder.mkdirs();
-        Files.copy(file.toPath(), new File(folder, id.group(1) + ".hmod").toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        java.nio.file.Path list = new File(home, LIST).toPath();
-        java.util.List<String> lines = Files.isRegularFile(list)
-                ? new java.util.ArrayList<>(Files.readAllLines(list)) : new java.util.ArrayList<>();
-        lines.removeIf(line -> line.startsWith("mod." + id.group(1) + ":"));
-        lines.add("mod." + id.group(1) + ":true");
-        Files.write(list, lines);
     }
 
     /** Asks once: native mods are not kept apart from the app's files, as the others are. */
