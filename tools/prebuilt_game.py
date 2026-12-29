@@ -35,11 +35,11 @@ import tomllib
 import time
 from pathlib import Path
 
-import prebuilt_android
-
 
 ROOT = Path(__file__).resolve().parent.parent
 PROFILE = "release"
+# The Android targets that tools/prebuilt_android builds for.
+PHONES = ("aarch64-linux-android", "x86_64-linux-android")
 # What rustc writes for a dylib or proc macro on each OS, plus metadata and the MinGW import libraries.
 SUFFIXES = (".rmeta", ".so", ".dll", ".dll.a", ".dylib")
 IDENTITY = "horizon-prebuilt.json"
@@ -584,12 +584,22 @@ def one_unit(manifest: str) -> list[str]:
             for word in ("--config", f"profile.{PROFILE}.package.{name}.codegen-units=1")]
 
 
+def phone_builder():
+    """tools/prebuilt_android, loaded for a phone's build alone: a workflow runs this file without it."""
+    if __package__:
+        from . import prebuilt_android
+    else:
+        import prebuilt_android
+    return prebuilt_android
+
+
 def build(out: Path, server: bool, phone: str | None = None) -> None:
     """`phone`: the Android target to build for instead of this computer (tools/prebuilt_android)."""
     layout = package_format(ROOT)
     # Resolved here: the staging and build steps run from the staged copy.
     target_dir = prebuilt_target()
     if phone:
+        prebuilt_android = phone_builder()
         # One for each phone: cargo would not build the macros again for another one's compiler.
         target_dir = target_dir.with_name(f"prebuilt-{phone}")
     staged = stage(target_dir, prepare=prebuilt_android.prepare(dylib_crate_types) if phone else dylib_crate_types)
@@ -820,7 +830,7 @@ def check(out: Path) -> None:
         sys.exit(f"prebuilt slices lack required members: {lacking}")
     mark = holder_mark()
     # Android's activity loads the library itself, so no holder ever runs it.
-    if identity.get("target") not in prebuilt_android.HOSTS and mark not in (out / RUNTIME / EXECUTABLE).read_bytes():
+    if identity.get("target") not in PHONES and mark not in (out / RUNTIME / EXECUTABLE).read_bytes():
         sys.exit(f"{RUNTIME}/{EXECUTABLE} does not carry the holder marker {mark.decode()}")
 
 
@@ -1388,7 +1398,7 @@ def main() -> None:
     build_parser = commands.add_parser("build")
     build_parser.add_argument("out", type=Path)
     build_parser.add_argument("--server", action="store_true", help="the dedicated server's features")
-    build_parser.add_argument("--phone", choices=sorted(prebuilt_android.HOSTS), help="build for Android")
+    build_parser.add_argument("--phone", choices=PHONES, help="build for Android")
     smoke_parser = commands.add_parser("smoke")
     smoke_parser.add_argument("out", type=Path)
     start_parser = commands.add_parser("start")
@@ -1429,7 +1439,7 @@ def main() -> None:
         if args.phone:
             tools = args.out.resolve().with_name(args.out.name + "-tools")
             shutil.rmtree(tools, ignore_errors=True)
-            prebuilt_android.build_tools(args.phone, args.out.resolve(), tools)
+            phone_builder().build_tools(args.phone, args.out.resolve(), tools)
     elif args.command == "exports":
         exports(args.out.resolve())
     elif args.command == "start":
