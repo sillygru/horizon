@@ -225,7 +225,10 @@ final class Build {
         }, "instance", "list");
     }
 
-    private void done(String error) {
+    private void done(String said) {
+        // What Rust's cc crate says where there is no C compiler.
+        String error = said != null && said.contains("failed to find tool")
+                ? app.getString(R.string.native_c) : said;
         app.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         sheet.close();
         Working.off(app);

@@ -29,6 +29,8 @@ final class Launcher {
         void got(Object json, String error);
     }
 
+    private static final long MEMORY_PER_JOB = 1600L << 20;
+
     private final Context context;
     private final Handler ui = new Handler(Looper.getMainLooper());
     /** Reading may overlap; commands that change files wait for each other. */
@@ -84,6 +86,7 @@ final class Launcher {
         // The worlds and options the first versions of this app made stay where they are.
         env.put("HORIZON_HOME", new File(files, "game").getPath());
         env.put("HORIZON_LAUNCHER_NO_SELF_UPDATE", "1");
+        env.put("CARGO_BUILD_JOBS", Integer.toString(jobs()));
         env.put("HORIZON_ANDROID_APK", context.getApplicationInfo().sourceDir);
         Object json = null;
         String error = null;
@@ -114,6 +117,15 @@ final class Launcher {
         Object got = json;
         String why = error;
         ui.post(() -> answer.got(got, why));
+    }
+
+    /** How many compilers run at once: one takes up to 1.6 GB, and Android ends what takes all. */
+    private int jobs() {
+        android.app.ActivityManager.MemoryInfo memory =
+                new android.app.ActivityManager.MemoryInfo();
+        context.getSystemService(android.app.ActivityManager.class).getMemoryInfo(memory);
+        return (int) Math.max(1, Math.min(Runtime.getRuntime().availableProcessors(),
+                memory.totalMem / MEMORY_PER_JOB));
     }
 
     private static void lines(InputStream from, Consumer<String> each) {

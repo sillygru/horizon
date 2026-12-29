@@ -31,7 +31,8 @@ PojavLauncher runs the Java game itself through a desktop OpenGL layer. Here Jav
   compiler that runs on Android, so the launcher downloads the one for Linux with musl and starts it through musl's loader
   (`launcher/src/rust_toolchain/android.rs`; the kit's second folder, `OUT-tools`, has the loader and what a link needs).
   The first build downloads about 310 MB, and builds take about 3.5 GB of the phone in all. It needs Android 12: older
-  ones end the compiler for system calls they do not know. The kit also has the game's source,
+  ones end the compiler for system calls they do not know. There is no C compiler, so a mod
+  with C in it, or in a crate it needs, does not build (one of the 120 in the registry in December 2026). The kit also has the game's source,
   which mods that change the engine are applied to. The result is a folder like a version's; its `horizon-client` is the library
   that `GameActivity` loads instead of the APK's game (`Build.java`).
 - `tools/prebuilt_android/` has the parts of `prebuilt_game.py` that are for phones only, and says why proc macros are
@@ -47,6 +48,7 @@ PojavLauncher runs the Java game itself through a desktop OpenGL layer. Here Jav
 - **Text:** `Typing.java` is a text box the keyboard types into; the game gets its changes (`typing`, `keyboard.rs`).
 - **Vibration:** the game's controller vibration, with its settings, on the controller or, when the player touches the
   screen, on the phone (`gamepad::platform::vibrate`, `GameActivity.vibrate`).
+- **Gyro:** `Gyro.java` turns the phone's own turning into the view's (`tilt`, `gyro.rs`), when Settings has it on.
 
 ## Files
 
