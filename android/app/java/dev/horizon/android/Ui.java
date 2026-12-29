@@ -1,6 +1,7 @@
 package dev.horizon.android;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -21,8 +22,14 @@ import android.widget.TextView;
  * desktop's sizes and colours, with touch targets no smaller than 44 dp.
  */
 final class Ui {
-    static final int ACCENT = 0xff6b4bff;
-    static final int ACCENT_SOFT = 0xffa9a9ff;
+    /** The desktop's accents and their colours (launcher/src/themes.rs). */
+    static final String[] ACCENTS = {"violet", "blue", "teal", "green", "amber", "red", "pink"};
+    static final int[] SWATCHES = {
+        0xff6b4bff, 0xff2563eb, 0xff0f766e, 0xff15803d, 0xffc2410c, 0xffdc2626, 0xffbe185d,
+    };
+    /** The accent, and its lighter shade for icons and small text ({@link #accent}). */
+    static int ACCENT = SWATCHES[0];
+    static int ACCENT_SOFT = soft(SWATCHES[0]);
     static final int ON_LIGHT = 0xff100a1f;
     static final int LIVE = 0xff4ade80;
     static final int WARN = 0xfff2c46b;
@@ -50,12 +57,68 @@ final class Ui {
     Ui(Activity activity, SceneView scene) {
         this.activity = activity;
         this.scene = scene;
+        accent(look(activity).getString("accent", ACCENTS[0]));
         density = activity.getResources().getDisplayMetrics().density;
         regular = activity.getResources().getFont(R.font.geist_regular);
         medium = activity.getResources().getFont(R.font.geist_medium);
         semibold = activity.getResources().getFont(R.font.geist_semibold);
         display = activity.getResources().getFont(R.font.bricolage_display);
         heading = activity.getResources().getFont(R.font.bricolage_heading);
+    }
+
+    private static SharedPreferences look(Activity activity) {
+        return activity.getSharedPreferences("look", Activity.MODE_PRIVATE);
+    }
+
+    /** Wears the accent named so from now on, and says whether that changes anything. */
+    boolean keepAccent(String name) {
+        look(activity).edit().putString("accent", name).apply();
+        int before = ACCENT;
+        accent(name);
+        return ACCENT != before;
+    }
+
+    private static void accent(String name) {
+        int at = java.util.Arrays.asList(ACCENTS).indexOf(name);
+        ACCENT = SWATCHES[Math.max(at, 0)];
+        ACCENT_SOFT = soft(ACCENT);
+    }
+
+    /** {@code color-mix(in oklab, accent 52%, white)}, as crates/horizon-theme/src/glass.rs. */
+    static int soft(int accent) {
+        double[] c = new double[3];
+        for (int i = 0; i < 3; i++) {
+            double v = (accent >> (16 - 8 * i) & 255) / 255.0;
+            c[i] = v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        }
+        double l = Math.cbrt(0.4122214708 * c[0] + 0.5363325363 * c[1] + 0.0514459929 * c[2]);
+        double m = Math.cbrt(0.2119034982 * c[0] + 0.6806995451 * c[1] + 0.1073969566 * c[2]);
+        double s = Math.cbrt(0.0883024619 * c[0] + 0.2817188376 * c[1] + 0.6299787005 * c[2]);
+        // White is 1 in each, and the mix is linear in these as in oklab.
+        l = Math.pow(l * 0.52 + 0.48, 3);
+        m = Math.pow(m * 0.52 + 0.48, 3);
+        s = Math.pow(s * 0.52 + 0.48, 3);
+        double[] out = {
+            4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+            -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+            -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+        };
+        int mixed = 0xff;
+        for (double v : out) {
+            v = Math.max(0, Math.min(1, v));
+            v = v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+            mixed = mixed << 8 | (int) Math.round(v * 255);
+        }
+        return mixed;
+    }
+
+    /** {@code color} at 71 % of its light. */
+    private static int darker(int color) {
+        int out = 0xff;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            out = out << 8 | Math.round((color >> shift & 255) * 0.71f);
+        }
+        return out;
     }
 
     int dp(float v) {
@@ -186,7 +249,7 @@ final class Ui {
         LinearLayout b = button(drawable, label, 16, 52, LARGE, ACCENT, 0xffffffff, pressed);
         // Darker towards the far end, as on the desktop.
         GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[] {ACCENT, 0xff4c33bd});
+                new int[] {ACCENT, darker(ACCENT)});
         fill.setCornerRadius(dp(LARGE));
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(white(16)), fill, null));
         return b;

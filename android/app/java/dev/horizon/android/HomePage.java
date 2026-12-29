@@ -132,7 +132,7 @@ final class HomePage extends Page {
                     Gravity.CENTER));
             cell.setContentDescription(each.optString("name"));
             cell.setSelected(on);
-            ui.pressable(cell, on ? 0x806b4bff : Ui.white(8), Ui.LARGE, () -> app.select(each));
+            ui.pressable(cell, on ? Ui.ACCENT & 0xffffff | 0x80000000 : Ui.white(8), Ui.LARGE, () -> app.select(each));
             strip.addView(ui.size(cell, 48, 48));
         }
         HorizontalScrollView scroll = new HorizontalScrollView(app);

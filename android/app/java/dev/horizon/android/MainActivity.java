@@ -186,7 +186,7 @@ public final class MainActivity extends Activity {
     }
 
     /** Draws the bar and puts the open page in its place. */
-    private void show() {
+    void show() {
         nav.removeAllViews();
         int[] icons = {R.drawable.glass_dashboard_square_01, R.drawable.glass_puzzle,
             R.drawable.glass_sliders_horizontal};

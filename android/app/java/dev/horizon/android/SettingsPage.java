@@ -15,6 +15,7 @@ final class SettingsPage extends Page {
     private JSONObject data = new JSONObject();
     private JSONObject links = new JSONObject();
     private long trash;
+    private long tools;
 
     SettingsPage(MainActivity app) {
         super(app);
@@ -25,6 +26,9 @@ final class SettingsPage extends Page {
         rebuild();
         app.launcher.read((json, error) -> {
             settings = object(json);
+            if (!text(settings, "accent").isEmpty() && ui.keepAccent(text(settings, "accent"))) {
+                app.show();
+            }
             rebuild();
         }, "settings");
         app.launcher.read((json, error) -> {
@@ -41,8 +45,14 @@ final class SettingsPage extends Page {
         }, "links");
         new Thread(() -> {
             long size = size(trash());
+            long built = 0;
+            for (File each : tools()) {
+                built += size(each);
+            }
+            long all = built;
             app.runOnUiThread(() -> {
                 trash = size;
+                tools = all;
                 rebuild();
             });
         }, "trash").start();
@@ -52,6 +62,8 @@ final class SettingsPage extends Page {
     void build() {
         view.addView(ui.title(s(R.string.settings)));
         accounts();
+
+        accent();
 
         touch();
 
@@ -68,6 +80,13 @@ final class SettingsPage extends Page {
                 trash == 0 ? null : ui.quiet(0, s(R.string.empty), () ->
                         Sheet.confirm(ui, s(R.string.empty_trash), s(R.string.empty_trash_note),
                                 R.string.empty, this::emptyTrash)), null));
+        if (tools > 0) {
+            storage.addView(ui.listRow(null, s(R.string.build_tools),
+                    s(R.string.build_tools_size, Formatter.formatShortFileSize(app, tools)),
+                    ui.quiet(0, s(R.string.delete), () ->
+                            Sheet.confirm(ui, s(R.string.delete_tools), s(R.string.delete_tools_note),
+                                    R.string.delete, () -> clear(tools()))), null));
+        }
 
         LinearLayout privacy = section(R.drawable.glass_view, R.string.privacy);
         privacy.addView(ui.text(s(R.string.privacy_note), 13, 60));
@@ -88,6 +107,44 @@ final class SettingsPage extends Page {
         link(about, R.drawable.glass_discord, "Discord", "discord");
         link(about, R.drawable.glass_globe_02, s(R.string.website), "website");
         link(about, R.drawable.glass_book, s(R.string.docs), "docs");
+    }
+
+    /** The desktop's accent swatches. */
+    private void accent() {
+        LinearLayout card = section(R.drawable.glass_color_picker, R.string.appearance);
+        LinearLayout box = ui.column(6);
+        box.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(6));
+        box.setBackground(ui.round(Ui.white(5), Ui.ROW));
+        box.addView(ui.strong(s(R.string.accent), 14.5f, 100));
+        LinearLayout row = ui.row(0);
+        int[] names = {R.string.accent_violet, R.string.accent_blue, R.string.accent_teal,
+            R.string.accent_green, R.string.accent_amber, R.string.accent_red,
+            R.string.accent_pink};
+        for (int i = 0; i < Ui.ACCENTS.length; i++) {
+            String name = Ui.ACCENTS[i];
+            boolean on = Ui.SWATCHES[i] == Ui.ACCENT;
+            android.widget.FrameLayout hit = new android.widget.FrameLayout(app);
+            View dot = new View(app);
+            android.graphics.drawable.GradientDrawable fill =
+                    new android.graphics.drawable.GradientDrawable();
+            fill.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            fill.setColor(Ui.SWATCHES[i]);
+            fill.setStroke(ui.dp(on ? 2 : 1), Ui.white(on ? 100 : 20));
+            dot.setBackground(fill);
+            hit.addView(dot, new android.widget.FrameLayout.LayoutParams(ui.dp(30), ui.dp(30),
+                    android.view.Gravity.CENTER));
+            hit.setContentDescription(s(names[i]));
+            hit.setSelected(on);
+            hit.setOnClickListener(v -> {
+                ui.keepAccent(name);
+                app.show();
+                rebuild();
+                app.change(R.string.saved, "settings", "accent", name);
+            });
+            row.addView(hit, new LinearLayout.LayoutParams(0, ui.dp(44), 1));
+        }
+        box.addView(Ui.wide(row));
+        card.addView(Ui.wide(box));
     }
 
     private void touch() {
@@ -231,10 +288,34 @@ final class SettingsPage extends Page {
     }
 
     private void emptyTrash() {
+        clear(java.util.Collections.singletonList(trash()));
+    }
+
+    /** What native mods are built with, and leave behind: the next build gets it again. */
+    private java.util.List<File> tools() {
+        File home = Launcher.home(app);
+        java.util.List<File> all = new java.util.ArrayList<>();
+        for (String name : new String[] {"rust", "cargo", "native", "mod-kit"}) {
+            all.add(new File(home, name));
+        }
+        File[] versions = new File(home, "versions").listFiles();
+        for (File version : versions == null ? new File[0] : versions) {
+            if (version.getName().startsWith("developer-")) {
+                all.add(version);
+            }
+        }
+        return all;
+    }
+
+    private void clear(java.util.List<File> files) {
+        app.busy(s(R.string.working));
         new Thread(() -> {
-            delete(trash());
-            app.runOnUiThread(this::opened);
-        }, "trash").start();
+            files.forEach(SettingsPage::delete);
+            app.runOnUiThread(() -> {
+                app.say(s(R.string.deleted));
+                opened();
+            });
+        }, "clear").start();
     }
 
     private static boolean link(File file) {
@@ -242,9 +323,12 @@ final class SettingsPage extends Page {
     }
 
     private static long size(File file) {
-        File[] inside = link(file) ? null : file.listFiles();
+        if (link(file)) {
+            return 0;
+        }
+        File[] inside = file.listFiles();
         if (inside == null) {
-            return file.isFile() ? file.length() : 0;
+            return file.length();
         }
         long all = 0;
         for (File each : inside) {

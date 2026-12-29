@@ -149,6 +149,10 @@ public final class TouchActivity extends Activity {
         SeekBar bar = new SeekBar(in);
         bar.setMax(most);
         bar.setProgress(at);
+        android.content.res.ColorStateList accent =
+                android.content.res.ColorStateList.valueOf(Ui.ACCENT);
+        bar.setProgressTintList(accent);
+        bar.setThumbTintList(accent);
         bar.setContentDescription(in.getString(name));
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override

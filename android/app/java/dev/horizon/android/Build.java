@@ -33,8 +33,11 @@ final class Build {
         this.app = app;
     }
 
-    /** Whether this APK can build them. */
+    /** Whether this APK can build them, and this phone: an older Android ends the compiler. */
     static boolean possible(Context context) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+            return false;
+        }
         try (InputStream in = context.getAssets().open("mod-kit.txt")) {
             return in.read() >= 0;
         } catch (IOException e) {

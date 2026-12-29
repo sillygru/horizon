@@ -2,15 +2,36 @@
 """Writes the launcher's glass icons (crates/horizon-theme/icons/glass/*.svg) as Android drawables,
 glass_<name>.xml, into the folder given. android/build.sh runs it, so there is one set of icons."""
 import pathlib
+import re
 import sys
 import xml.etree.ElementTree as ET
 
 SVG = "{http://www.w3.org/2000/svg}"
 
 
+NUMBER = re.compile(r"[\s,]*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)")
+FLAG = re.compile(r"[\s,]*([01])")
+
+
+def arcs_apart(data):
+    """Puts spaces around arcs' flags: SVG lets them run into the next number, Android doesn't."""
+
+    def apart(arc):
+        numbers, at, out = arc[2], 0, []
+        while numbers[at:].strip(" ,\n\t"):
+            found = (FLAG if len(out) % 7 in (3, 4) else NUMBER).match(numbers, at)
+            if not found:
+                raise SystemExit(f"bad arc {arc[0]!r}")
+            out.append(found[1])
+            at = found.end()
+        return arc[1] + " ".join(out)
+
+    return re.sub(r"([aA])([^a-df-zA-DF-Z]*)", apart, data)
+
+
 def path(shape, filled):
     if shape.tag == SVG + "path":
-        data = shape.get("d")
+        data = arcs_apart(shape.get("d"))
     elif shape.tag == SVG + "circle":
         x, y, r = (float(shape.get(k)) for k in ("cx", "cy", "r"))
         data = f"M{x - r},{y}a{r},{r} 0 1,0 {2 * r},0a{r},{r} 0 1,0 {-2 * r},0z"
