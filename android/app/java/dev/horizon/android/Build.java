@@ -22,6 +22,8 @@ final class Build {
     private static final String FOLDER = "horizon-native-mods";
     private static final String LIST = "horizon-mods.txt";
     private static final String TRUSTED = "native-mods-trusted";
+    /** The compiler, the mod kit and one build. */
+    private static final long NEEDED_BYTES = 3500L << 20;
 
     private final MainActivity app;
     private Sheet sheet;
@@ -121,6 +123,12 @@ final class Build {
 
     /** Builds what changed, then starts the game with it. */
     void play() {
+        long free = app.getFilesDir().getUsableSpace();
+        if (free < NEEDED_BYTES && !new File(Launcher.home(app), "rust").isDirectory()) {
+            app.say(app.getString(R.string.native_space,
+                    android.text.format.Formatter.formatShortFileSize(app, free)));
+            return;
+        }
         String id = app.id();
         said = app.ui.text(app.getString(R.string.working), 14, 100);
         sheet = new Sheet(app.ui, app.getString(R.string.building_mods),

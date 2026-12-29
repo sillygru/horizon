@@ -30,7 +30,8 @@ PojavLauncher runs the Java game itself through a desktop OpenGL layer. Here Jav
   APK: the game as libraries, which `tools/prebuilt_game.py build OUT --phone aarch64-linux-android` makes. Rust has no
   compiler that runs on Android, so the launcher downloads the one for Linux with musl and starts it through musl's loader
   (`launcher/src/rust_toolchain/android.rs`; the kit's second folder, `OUT-tools`, has the loader and what a link needs).
-  The first build downloads about 310 MB, and builds take about 3 GB of the phone in all. The kit also has the game's source,
+  The first build downloads about 310 MB, and builds take about 3.5 GB of the phone in all. It needs Android 12: older
+  ones end the compiler for system calls they do not know. The kit also has the game's source,
   which mods that change the engine are applied to. The result is a folder like a version's; its `horizon-client` is the library
   that `GameActivity` loads instead of the APK's game (`Build.java`).
 - `tools/prebuilt_android/` has the parts of `prebuilt_game.py` that are for phones only, and says why proc macros are
