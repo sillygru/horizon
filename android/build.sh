@@ -77,7 +77,11 @@ if [ -n "$kit" ]; then
     mkdir "$stage/kit"
     ln -s "$kit" "$stage/kit/sdk"
     ln -s "$kit-tools" "$stage/kit/tools"
-    tar -C "$stage/kit" -chf - sdk tools | xz -9 -T2 > "$stage/apk/assets/mod-kit.tar.xz"
+    # The game's own source, which engine mods change (`developer-source.tar` of the launcher).
+    git archive --format=tar -o "$stage/kit/source.tar" "$(cat "$stage/apk/assets/mod-kit.txt")" \
+        -- . ':!launcher' ':!docs/*.png' ':!docs/images' ':!docs/screenshots' ':!mods/horizon/src' \
+        ':!.github' ':!packaging' ':!tools/port_map' ':!tools/lang_review'
+    tar -C "$stage/kit" -chf - sdk tools source.tar | xz -9 -T2 > "$stage/apk/assets/mod-kit.tar.xz"
 fi
 
 cp -R android/app/res/. "$stage/res/"

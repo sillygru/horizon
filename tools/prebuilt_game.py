@@ -590,7 +590,8 @@ def build(out: Path, server: bool, phone: str | None = None) -> None:
     # Resolved here: the staging and build steps run from the staged copy.
     target_dir = prebuilt_target()
     if phone:
-        target_dir = target_dir.with_name("prebuilt-android")
+        # One for each phone: cargo would not build the macros again for another one's compiler.
+        target_dir = target_dir.with_name(f"prebuilt-{phone}")
     staged = stage(target_dir, prepare=prebuilt_android.prepare(dylib_crate_types) if phone else dylib_crate_types)
     host = phone or rustc_host()
     parts_crate = prebuilt_android.GAME if phone else OFFICIAL
@@ -692,7 +693,7 @@ def build(out: Path, server: bool, phone: str | None = None) -> None:
         output = build_dir / "run" / "stdout"
     link_args = executable_link_args(output)
     parts = None if server else official_link(artifacts, target_dir / host, target_dir / "official-link")
-    route = prebuilt_android.game_library(phone, out, parts, environment) if phone else api_route(out, link_args, parts)
+    route = prebuilt_android.game_library(phone, out, parts, target_dir / PROFILE / "deps", environment) if phone else api_route(out, link_args, parts)
     sliced = slices(metadata, copied, route)
     files = {str(path.relative_to(out).as_posix()): sha256(path) for path in sorted(out.rglob("*")) if path.is_file()}
     identity = {
@@ -818,7 +819,8 @@ def check(out: Path) -> None:
     if lacking:
         sys.exit(f"prebuilt slices lack required members: {lacking}")
     mark = holder_mark()
-    if mark not in (out / RUNTIME / EXECUTABLE).read_bytes():
+    # Android's activity loads the library itself, so no holder ever runs it.
+    if identity.get("target") not in prebuilt_android.HOSTS and mark not in (out / RUNTIME / EXECUTABLE).read_bytes():
         sys.exit(f"{RUNTIME}/{EXECUTABLE} does not carry the holder marker {mark.decode()}")
 
 

@@ -17,6 +17,7 @@ code, run as a program (`horizon-android-launcher`, [the commands](launcher-comm
      installs), checked against the SHA-256 in `main.rs`;
    - runs `horizon-prepare` with it, the same preparation as on a desktop, then deletes Java and the downloads.
      A stopped setup keeps the files it finished.
+   Setup and mod builds go on when the player leaves the app (`Working`, a foreground service with a notification).
 2. **The game** (`GameActivity` and `libhorizon_android.so`): the native Rust client on Vulkan, or OpenGL ES. No Java
    runs in it.
 
@@ -29,7 +30,8 @@ PojavLauncher runs the Java game itself through a desktop OpenGL layer. Here Jav
   APK: the game as libraries, which `tools/prebuilt_game.py build OUT --phone aarch64-linux-android` makes. Rust has no
   compiler that runs on Android, so the launcher downloads the one for Linux with musl and starts it through musl's loader
   (`launcher/src/rust_toolchain/android.rs`; the kit's second folder, `OUT-tools`, has the loader and what a link needs).
-  The first build downloads about 310 MB. The result is a folder like a version's; its `horizon-client` is the library
+  The first build downloads about 310 MB, and builds take about 3 GB of the phone in all. The kit also has the game's source,
+  which mods that change the engine are applied to. The result is a folder like a version's; its `horizon-client` is the library
   that `GameActivity` loads instead of the APK's game (`Build.java`).
 - `tools/prebuilt_android/` has the parts of `prebuilt_game.py` that are for phones only, and says why proc macros are
   built twice.

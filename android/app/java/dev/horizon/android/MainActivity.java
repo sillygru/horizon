@@ -35,6 +35,9 @@ public final class MainActivity extends Activity {
     private static final int SAVE = 2;
     private static final int PAGE_WIDTH = 720;
 
+    /** Whether the player has it before them. */
+    static boolean shown;
+
     Ui ui;
     Launcher launcher;
     Setup setup;
@@ -53,6 +56,7 @@ public final class MainActivity extends Activity {
     private FrameLayout place;
     private Consumer<File> opened;
     private File saving;
+    private Runnable later;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -230,6 +234,32 @@ public final class MainActivity extends Activity {
             }
             pages[page].opened();
         }, "instance", "list");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        shown = true;
+        Runnable then = later;
+        later = null;
+        if (then != null) {
+            then.run();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        shown = false;
+        super.onPause();
+    }
+
+    /** Runs {@code then} now, or when the player is back. */
+    void once(Runnable then) {
+        if (shown) {
+            then.run();
+        } else {
+            later = then;
+        }
     }
 
     void select(JSONObject each) {

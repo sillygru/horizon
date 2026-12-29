@@ -100,18 +100,19 @@ fn script(path: &Path, text: &str) -> std::io::Result<()> {
     file.set_permissions(fs::Permissions::from_mode(0o755))
 }
 
+/// The library path is the loader's argument and stays out of the environment: Android's shell runs
+/// these scripts, and would load the link stub of its own libc from there.
 const START: &str = r#"#!/system/bin/sh
 bin=${0%/*}
 root=${bin%/*}
-export LD_LIBRARY_PATH="$root/lib:$root/android"
-unset LD_PRELOAD
+unset LD_LIBRARY_PATH LD_PRELOAD
 "#;
 
 /// A macro is a library, which musl's target makes only without its usual static libc.
 const RUSTC: &str = r#"case " $* " in
-    *proc-macro*) set -- "$@" -C target-feature=-crt-static ;;
+    *" --crate-type proc-macro "* | *" --crate-type=proc-macro "*) set -- "$@" -C target-feature=-crt-static ;;
 esac
-exec "$root/android/ld-musl-ARCH.so.1" "$bin/rustc.musl" --sysroot "$root" \
+exec "$root/android/ld-musl-ARCH.so.1" --library-path "$root/lib:$root/android" "$bin/rustc.musl" --sysroot "$root" \
     -C "linker=$bin/link" -C linker-flavor=ld.lld "$@"
 "#;
 
@@ -121,7 +122,7 @@ const CARGO: &str = r#"if [ -z "$CARGO_HTTP_CAINFO" ]; then
     [ -s "$CARGO_HTTP_CAINFO" ] || cat /apex/com.android.conscrypt/cacerts/* \
         /system/etc/security/cacerts/* > "$CARGO_HTTP_CAINFO" 2> /dev/null
 fi
-exec "$root/android/ld-musl-ARCH.so.1" "$bin/cargo.musl" "$@"
+exec "$root/android/ld-musl-ARCH.so.1" --library-path "$root/lib:$root/android" "$bin/cargo.musl" "$@"
 "#;
 
 /// Rust's linker, started as `cc` would start it: its options come as they are for `cc` too
@@ -130,11 +131,15 @@ const LINK: &str = r#"#!/system/bin/sh
 bin=${0%/*}
 root=${bin%/*}
 tools="$root/android"
-export LD_LIBRARY_PATH="$root/lib:$tools"
+unset LD_LIBRARY_PATH LD_PRELOAD
 android=
+shared=
+# rustc names lld's flavor first, where it has to stay.
+[ "$1" = -flavor ] && shift 2
 for arg; do
     case "$arg" in
-        *ARCH-linux-android*) android=1 ;;
+        */rustlib/ARCH-linux-android/*) android=1 ;;
+        -shared) shared=1 ;;
     esac
 done
 count=$#
@@ -157,10 +162,12 @@ if [ -n "$android" ]; then
     set -- -z max-page-size=16384 "$tools/crtbegin_so.o" --no-as-needed \
         "$tools/libhorizon_thread_keys.so" --as-needed -L "$tools" "$@" \
         "$tools/libclang_rt.builtins-ARCH-android.a" -lc "$tools/crtend_so.o"
-else
-    set -- -L "$tools/musl" -L "$tools" "$@"
+elif [ -n "$shared" ]; then
+    # A macro takes musl from the compiler that loads it. A program has it inside, from Rust's own.
+    set -- -L "$tools/musl" "$@"
 fi
-exec "$tools/ld-musl-ARCH.so.1" "$root/lib/rustlib/ARCH-unknown-linux-musl/bin/rust-lld" "$@"
+exec "$tools/ld-musl-ARCH.so.1" --library-path "$root/lib:$tools" "$root/lib/rustlib/ARCH-unknown-linux-musl/bin/rust-lld" \
+    -flavor gnu "$@"
 "#;
 
 /// What cargo downloads from: the crates, and the repositories of patched ones.

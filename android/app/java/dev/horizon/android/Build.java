@@ -129,6 +129,7 @@ final class Build {
         sheet.buttons(app.ui.quiet(0, app.getString(R.string.stop), app.launcher::stop));
         sheet.show();
         app.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        Working.on(app, R.string.building_mods, app.getString(R.string.working), -1);
         app.launcher.change((json, error) -> {
             if (error != null) {
                 done(error);
@@ -138,6 +139,7 @@ final class Build {
         }, line -> {
             if (!line.startsWith("WARNING:") && !line.startsWith("error:")) {
                 said.setText(line);
+                Working.on(app, R.string.building_mods, line, -1);
             }
         }, "native-build", "--instance", id, "--trust-native-code");
     }
@@ -153,7 +155,8 @@ final class Build {
                     boolean whole = new File(built, "native-mods.json").isFile();
                     done(whole ? null : app.getString(R.string.build_lost));
                     if (whole) {
-                        app.start(built);
+                        // Android starts nothing for an app that the player has left.
+                        app.once(() -> app.start(built));
                     }
                     return;
                 }
@@ -165,6 +168,11 @@ final class Build {
     private void done(String error) {
         app.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         sheet.close();
+        Working.off(app);
+        if (!MainActivity.shown) {
+            Working.done(app, error == null ? R.string.mods_built : R.string.build_failed,
+                    error == null ? app.getString(R.string.tap_to_play) : error);
+        }
         if (error == null) {
             return;
         }

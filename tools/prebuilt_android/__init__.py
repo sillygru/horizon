@@ -23,7 +23,6 @@ WRAPPER = Path(__file__).with_name("rustc_wrapper.py")
 # Read by the wrapper: the phone's compiler host, the folder for what is built for it, and musl's libraries.
 HOST, OUT, LIBRARIES = "HORIZON_PHONE_HOST", "HORIZON_PHONE_OUT", "HORIZON_PHONE_LIBRARIES"
 
-
 ROOT = WRAPPER.parent.parent.parent
 # The crate whose `android_main` starts the game: its folder is outside crates/.
 GAME = "horizon-android"
@@ -58,6 +57,27 @@ def environment(target: str, out: Path) -> dict[str, str]:
             f"CARGO_TARGET_{name.upper()}_LINKER": str(clang)}
 
 
+def crate_hash(library: Path) -> bytes:
+    said = subprocess.run(["rustc", "-Zls=root", str(library)], env={**os.environ, "RUSTC_BOOTSTRAP": "1"},
+                          check=True, capture_output=True, text=True).stdout
+    found = re.search(r"^hash ([0-9a-f]{32}) ", said, re.MULTILINE)
+    if not found:
+        raise ValueError(f"rustc names no hash for {library}")
+    return bytes.fromhex(found[1])
+
+
+def stamp(computers: Path, phones: Path, out: Path) -> None:
+    """Writes `phones` to `out` with the crate hash of `computers`: the same macro, built from the same source."""
+    ours, theirs = crate_hash(computers)[::-1], crate_hash(phones)[::-1]
+    data = phones.read_bytes()
+    if data.count(theirs) != 1:
+        raise ValueError(f"{phones} holds its hash {data.count(theirs)} times, not once")
+    out.write_bytes(data.replace(theirs, ours))
+    out.chmod(0o755)
+    if crate_hash(out)[::-1] != ours:
+        raise ValueError(f"{out} did not take the hash of {computers}")
+
+
 def prepare(crate_types):
     """The staged copy's edits: `crate_types` (the libraries mods link) and the game's start as a plain library, which
     `game_library` links."""
@@ -68,13 +88,20 @@ def prepare(crate_types):
         if text.count(kinds) != 1:
             raise ValueError(f"{manifest} no longer has {kinds}")
         manifest.write_text(text.replace(kinds, 'crate-type = ["rlib"]'))
+        # The keys are a library of their own here (`game_library`), in front of libc for every library.
+        library = manifest.with_name("src") / "lib.rs"
+        text = library.read_text()
+        keys = '#[cfg(any(target_os = "android", test))]\nmod thread_keys;\n'
+        if text.count(keys) != 1:
+            raise ValueError(f"{library} no longer has {keys}")
+        library.write_text(text.replace(keys, ""))
         crate_types(staged)
     return edit
 
 
-def game_library(target: str, out: Path, parts: Path, environment: dict[str, str]) -> list[str]:
+def game_library(target: str, out: Path, parts: Path, macros: Path, environment: dict[str, str]) -> list[str]:
     """The library that starts the game, in the package's `bin`, and the thread keys', beside the game's libraries.
-    Returns the runtime slice's files."""
+    `macros` has this computer's, for its own rustc. Returns the runtime slice's files."""
     folder = out / "bin"
     folder.mkdir()
     common = ["rustc", "--edition", "2024", "--target", target, "--crate-type", "cdylib", "-C", "opt-level=3",
@@ -85,10 +112,10 @@ def game_library(target: str, out: Path, parts: Path, environment: dict[str, str
         "-C", f"link-arg=-Wl,-soname,{KEYS}", "-o", out / "deps" / KEYS,
         ROOT / "android/rust" / GAME / "src/thread_keys.rs")
     start = out / "start.rs"
-    start.write_text("pub use horizon_android as _;\n")
+    start.write_text("extern crate horizon_android;\n")
     library, = parts.glob("libhorizon_android-*.rlib")
     run("--crate-name", "horizon_android_start", "-C", "prefer-dynamic", "-L", f"dependency={parts}",
-        "-L", f"dependency={out / 'deps'}", "-L", f"native={out / 'native'}", "--extern", f"horizon_android={library}",
+        "-L", f"dependency={macros}", "-L", f"dependency={out / 'deps'}", "-L", f"native={out / 'native'}", "--extern", f"horizon_android={library}",
         "-C", "link-arg=-Wl,-rpath,$ORIGIN", "-C", f"link-arg=-Wl,-soname,{LIBRARY}", *key_library(out / "deps"),
         "-o", folder / LIBRARY, start)
     start.unlink()

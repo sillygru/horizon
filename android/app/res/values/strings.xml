@@ -30,7 +30,7 @@
     <string name="intro">Horizon needs Minecraft: Java Edition\'s own files. They are downloaded from Mojang (about 550 MB) and prepared on this phone once. Use Wi-Fi and have about 3 GB free.\n\nOnly continue if you own Minecraft: Java Edition.</string>
     <string name="install">I own it: download</string>
     <string name="setup_stopped">Setup stopped. What was downloaded is kept.</string>
-    <string name="keep_open">Keep the app open until this is done.</string>
+    <string name="keep_open">You can do something else meanwhile. A notification shows how far it is.</string>
     <string name="stopped">The setup program ended (code %1$d).</string>
     <string name="starting">Starting…</string>
     <string name="step_minecraft">Downloading Minecraft from Mojang</string>
@@ -140,8 +140,12 @@
     <string name="native_trust">Allow native mods?</string>
     <string name="native_trust_note">A native mod is Rust code that becomes part of the game. It can do whatever the game can, with your worlds and over the network, so only use ones whose authors you trust.\n\nThey are compiled on this phone. The first time needs a compiler: about 310 MB to download, and 1.5 GB of storage.</string>
     <string name="native_allow">Allow</string>
+    <string name="notifications">Setup and mod builds</string>
+    <string name="setup_ready">The game is ready</string>
+    <string name="mods_built">Your mods are built</string>
+    <string name="tap_to_play">Tap to play.</string>
     <string name="building_mods">Building your mods</string>
-    <string name="building_mods_note">The first build takes longest. Keep the app open.</string>
+    <string name="building_mods_note">The first build takes longest. You can do something else meanwhile.</string>
     <string name="build_failed">The mods could not be built</string>
     <string name="build_lost">The build is not where it should be. Press Play again.</string>
     <string name="play_without">Play without them</string>

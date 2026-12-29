@@ -4227,6 +4227,8 @@ fn carried_over(name: &std::ffi::OsStr, target: Target) -> bool {
         "Horizon.app",
         "native-mods.json",
         "native-data",
+        // A developer version's source, which only that version is asked for.
+        "developer-source.tar",
         horizon_platform::mod_package::mod_list::NATIVE_DIR,
     ]
     .iter()

@@ -117,6 +117,13 @@ final class Setup {
             state = State.FAILED;
             error = why != null ? why : context.getString(R.string.stopped, code);
         }
+        if (!check) {
+            Working.off(context);
+            if (!MainActivity.shown) {
+                Working.done(context, code == 0 ? R.string.setup_ready : R.string.setup_stopped,
+                        code == 0 ? context.getString(R.string.tap_to_play) : error);
+            }
+        }
         changed.run();
     }
 
@@ -137,6 +144,10 @@ final class Setup {
             if (log.size() > LOG_LINES) {
                 log.remove();
             }
+        }
+        if (state == State.WORKING) {
+            Working.on(context, R.string.getting_ready, context.getString(stepName()),
+                    thousandths);
         }
         changed.run();
     }

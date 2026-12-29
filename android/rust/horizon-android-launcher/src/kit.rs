@@ -7,6 +7,7 @@ use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, BufReader, Read, Seek};
 use std::num::NonZeroUsize;
+use std::os::unix::fs::symlink;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -48,7 +49,7 @@ pub fn native_build() -> Result<(), String> {
             .map_err(|e| format!("Could not unpack the mod kit: {e}"))?;
         fs::rename(&partial, &kit).map_err(|e| e.to_string())?;
     }
-    let version = stand_in(revision)?;
+    let version = stand_in(revision, &kit.join("source.tar"))?;
     let program = std::env::current_exe().map_err(|e| e.to_string())?;
     Err(Command::new(program)
         .args(&args[1..])
@@ -85,16 +86,25 @@ fn unpack(archive: impl io::Read + 'static, into: &Path) -> io::Result<()> {
 
 /// The version folder of the APK's game. The game itself is not in it: only builds made from it
 /// are started from their folder.
-fn stand_in(revision: &str) -> Result<String, String> {
+fn stand_in(revision: &str, source: &Path) -> Result<String, String> {
     let tag = format!("developer-{revision}");
     let dir: PathBuf = backend::version_dir(&tag);
     if !dir.join(".installed").is_file() {
         let write = |name: &str, text: String| {
             fs::write(dir.join(name), text).map_err(|e| format!("{}: {e}", dir.display()))
         };
+        // What a stopped attempt left.
+        let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         write("developer.json", format!("{{\"revision\":\"{revision}\"}}"))?;
         write("horizon-client", String::new())?;
+        // Setup prepared Minecraft for the game in the APK, in the app's own folder.
+        let home = std::env::var_os("HOME").ok_or("HOME is not set.")?;
+        let resources = backend::resources(&tag);
+        fs::create_dir_all(resources.parent().expect("a folder in the version's"))
+            .and_then(|()| symlink(Path::new(&home).join("resources"), &resources))
+            .and_then(|()| symlink(source, dir.join("developer-source.tar")))
+            .map_err(|e| format!("{}: {e}", resources.display()))?;
         write(".installed", String::new())?;
     }
     Ok(tag)

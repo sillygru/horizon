@@ -44,6 +44,7 @@ ORIGINAL_JDK_TOOLS = {
     "android/app/java/dev/horizon/android/TouchActivity.java",
     "android/app/java/dev/horizon/android/Typing.java",
     "android/app/java/dev/horizon/android/Ui.java",
+    "android/app/java/dev/horizon/android/Working.java",
     # HISTORY-ONLY: this original comparison driver is no longer in the current tree.
     # Keep its old path allowed so --history/--pre-push accept its legitimate historical addition.
     "tools/refactors/api-pr3/JsonNbtOracle.java",
