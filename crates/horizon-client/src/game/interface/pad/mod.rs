@@ -181,7 +181,7 @@ mod guide;
 #[cfg(feature = "controllers")]
 mod hardware;
 #[cfg(test)]
-mod parity_tests;
+pub(super) mod parity_tests;
 mod radial_play;
 #[cfg(test)]
 mod source_tests;
@@ -597,7 +597,8 @@ impl Game<'_> {
             self.touch_yield();
         }
         let touch_state = self.touch_poll_state();
-        let mut state = hardware.merge(&self.pad.injected).merge(&touch_state);
+        let pads = hardware.merge(&self.pad.injected);
+        let mut state = pads.merge(&touch_state);
         for button in std::mem::take(&mut self.pad.taps) {
             self.pad.injected.set(button, false);
         }
@@ -616,7 +617,8 @@ impl Game<'_> {
             }
             return;
         }
-        let activity = self.pad.activity.observe(&state, &self.settings.controller);
+        // The on-screen joystick is no pad: moving it must not bring up the pad's glyphs and focus.
+        let activity = self.pad.activity.observe(&pads, &self.settings.controller);
         for (i, (stick, deadzone)) in [
             (&mut state.left, self.settings.controller.move_deadzone),
             (&mut state.right, self.settings.controller.look_deadzone),

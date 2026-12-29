@@ -2913,7 +2913,10 @@ dependencies = [
  "same-file",
  "serde",
  "serde_json",
+ "tar",
  "tempfile",
+ "xz4rust",
+ "zip",
 ]
 
 [[package]]

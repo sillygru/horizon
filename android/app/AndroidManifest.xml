@@ -27,7 +27,32 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Mods, packs, modpacks and worlds, opened or shared from another app: their files
+                 have no type of their own. -->
+            <intent-filter android:label="@string/import_with">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/java-archive" />
+                <data android:mimeType="application/x-modrinth-modpack+zip" />
+            </intent-filter>
+            <intent-filter android:label="@string/import_with">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/java-archive" />
+            </intent-filter>
         </activity>
+
+        <activity
+            android:name=".TouchActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape" />
 
         <!-- Its own process: the game's state is one run's, and it ends with the process. -->
         <activity
@@ -42,5 +67,16 @@
                 android:name="android.app.lib_name"
                 android:value="horizon_android" />
         </activity>
+
+        <provider
+            android:name=".FilesProvider"
+            android:authorities="dev.horizon.android.files"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
     </application>
 </manifest>

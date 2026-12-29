@@ -79,6 +79,13 @@ final class Sheet {
         return add(row);
     }
 
+    /** Keeps it open until {@link #close}: Back and a tap beside it do nothing. */
+    Sheet lock() {
+        dialog.setCancelable(false);
+        ((View) frame.getParent()).setOnClickListener(null);
+        return this;
+    }
+
     Sheet show() {
         dialog.show();
         return this;

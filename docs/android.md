@@ -22,6 +22,31 @@ code, run as a program (`horizon-android-launcher`, [the commands](launcher-comm
 
 PojavLauncher runs the Java game itself through a desktop OpenGL layer. Here Java is only a tool for step 1.
 
+## Mods
+
+- **WebAssembly mods** are compiled by the setup program (`HORIZON_ANDROID_COMPILER`).
+- **Native mods** are compiled on the phone by the launcher's own [`native-build`](native-mods.md), against the *mod kit* in the
+  APK: the game as libraries, which `tools/prebuilt_game.py build OUT --phone aarch64-linux-android` makes. Rust has no
+  compiler that runs on Android, so the launcher downloads the one for Linux with musl and starts it through musl's loader
+  (`launcher/src/rust_toolchain/android.rs`; the kit's second folder, `OUT-tools`, has the loader and what a link needs).
+  The first build downloads about 310 MB. The result is a folder like a version's; its `horizon-client` is the library
+  that `GameActivity` loads instead of the APK's game (`Build.java`).
+- `tools/prebuilt_android/` has the parts of `prebuilt_game.py` that are for phones only, and says why proc macros are
+  built twice.
+
+## Controls
+
+- **Touch:** the settings and the layout editor are in the app (`Touch.java`, `TouchActivity.java`). They write
+  `horizon-touch.json`, one for every instance, which `GameActivity` puts beside the instance's `options.txt`; the game's
+  `touch/layout.rs` defines it. In the tap modes a finger on the world is the aim (`android_touch.rs`).
+- **Controllers:** a `NativeActivity` gets their events in the queue with the touches, and winit drops them.
+  `controllers.rs` takes them out of the queue before winit sees them.
+
+## Files
+
+The game folder shows in the phone's file manager as "Horizon" (`FilesProvider`). Mods, packs and worlds opened with or
+shared to the app are added to the selected instance.
+
 ## Build it
 
 ```sh
@@ -32,7 +57,8 @@ android/build.sh x86_64          # for the emulator
 ```
 
 It needs a JDK 17 or newer, but no Gradle, Android Studio or Minecraft files. `HORIZON_ANDROID_GAME` takes an already built
-`libhorizon_android.so`, for work on the app alone. `adb install -r target/android/horizon.apk`
+`libhorizon_android.so`, for work on the app alone. `HORIZON_ANDROID_KIT` takes the mod kit; without it the app has no
+native mods. `adb install -r target/android/horizon.apk`
 installs it, or open the APK on the phone. Updates need the same signing key: `HORIZON_ANDROID_KEYSTORE`.
 
 | Part | Where |
@@ -57,8 +83,6 @@ resources, its own folder and `home/`. **Uninstalling the app deletes the worlds
   without the sign-in and its ownership check.
 - **It targets API 28,** because newer targets may not run a downloaded program (the Java runtime). It installs by hand,
   not from Google Play.
-- **Native mods don't load yet:** they need a compiler on the phone. The mod browser marks them and doesn't install them.
-  `tools/prebuilt_android/` is the start of a mod SDK for phones. WebAssembly mods are compiled by the setup program
-  (`HORIZON_ANDROID_COMPILER`); that has not run on a phone yet.
+- **Native mods aren't compared with the game before they are built,** as the launcher does with a release's published SDK:
+  the app's game has none. The compile on the phone tells, and a mod that fails it is left out of the build.
 - **No hosted servers, Java instances or game versions to choose:** the game is part of the app and updates with it.
-- **Controllers aren't connected yet.** `android_gamepad.rs` reads them, but nothing feeds it.

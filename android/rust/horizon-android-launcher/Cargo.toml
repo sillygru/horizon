@@ -20,6 +20,10 @@ same-file = "1"
 clap_complete = "4"
 dirs = "5"
 libc = "0.2"
+# The mod kit in the APK (src/kit.rs).
+tar = { version = "0.4", default-features = false }
+xz4rust = { version = "0.2.3", default-features = false, features = ["std", "crc64"] }
+zip = { version = "9.1.3", default-features = false, features = ["deflate"] }
 horizon-mcp = { path = "../../../crates/horizon-mcp" }
 horizon-port-pack = { path = "../../../crates/horizon-port-pack" }
 horizon-telemetry = { path = "../../../crates/horizon-telemetry" }

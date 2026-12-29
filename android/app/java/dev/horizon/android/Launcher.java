@@ -35,6 +35,9 @@ final class Launcher {
     private final ExecutorService reads = Executors.newFixedThreadPool(3);
     private final ExecutorService writes = Executors.newSingleThreadExecutor();
 
+    /** The command that changes files, while one runs. */
+    private volatile Process changing;
+
     Launcher(Context context) {
         this.context = context.getApplicationContext();
     }
@@ -48,15 +51,26 @@ final class Launcher {
     }
 
     void read(Answer answer, Consumer<String> progress, String... args) {
-        reads.execute(() -> run(answer, line -> ui.post(() -> progress.accept(line)), args));
+        reads.execute(() -> run(answer, line -> ui.post(() -> progress.accept(line)), false, args));
     }
 
     /** {@code progress} gets each line the command says while it works. */
     void change(Answer answer, Consumer<String> progress, String... args) {
-        writes.execute(() -> run(answer, line -> ui.post(() -> progress.accept(line)), args));
+        writes.execute(() -> {
+            run(answer, line -> ui.post(() -> progress.accept(line)), true, args);
+            changing = null;
+        });
     }
 
-    private void run(Answer answer, Consumer<String> progress, String... args) {
+    /** Ends the command that changes files; its answer is an error. */
+    void stop() {
+        Process process = changing;
+        if (process != null) {
+            process.destroy();
+        }
+    }
+
+    private void run(Answer answer, Consumer<String> progress, boolean changes, String... args) {
         List<String> command = new ArrayList<>(Arrays.asList(
                 context.getApplicationInfo().nativeLibraryDir + "/libhorizon_launcher.so",
                 "--json"));
@@ -70,10 +84,14 @@ final class Launcher {
         // The worlds and options the first versions of this app made stay where they are.
         env.put("HORIZON_HOME", new File(files, "game").getPath());
         env.put("HORIZON_LAUNCHER_NO_SELF_UPDATE", "1");
+        env.put("HORIZON_ANDROID_APK", context.getApplicationInfo().sourceDir);
         Object json = null;
         String error = null;
         try {
             Process process = builder.start();
+            if (changes) {
+                changing = process;
+            }
             process.getOutputStream().close();
             StringBuilder said = new StringBuilder();
             Thread errors = new Thread(() -> lines(process.getErrorStream(), line -> {

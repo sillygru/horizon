@@ -45,8 +45,11 @@ final class ModsPage extends Page {
     private final Set<String> installed = new HashSet<>();
     private String installing;
 
+    private final boolean kit;
+
     ModsPage(MainActivity app) {
         super(app);
+        kit = Build.possible(app);
         search = ui.field("");
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.setOnEditorActionListener((v, action, event) -> {
@@ -468,11 +471,11 @@ final class ModsPage extends Page {
     }
 
     /**
-     * Whether the game here loads it: a native mod is built into the game, which needs a compiler,
-     * and the registry's "(assets)" halves do nothing without theirs.
+     * Whether the game here loads it: a native mod needs the kit it is built with, and the
+     * registry's "(assets)" halves do nothing without theirs.
      */
-    private static boolean loads(JSONObject mod) {
-        return !text(mod, "code").equals("native") && !text(mod, "title").endsWith("(assets)");
+    private boolean loads(JSONObject mod) {
+        return kit || !text(mod, "code").equals("native") && !text(mod, "title").endsWith("(assets)");
     }
 
     private void chooseWorld(String id) {

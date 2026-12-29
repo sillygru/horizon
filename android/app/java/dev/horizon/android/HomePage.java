@@ -237,8 +237,9 @@ final class HomePage extends Page {
                         s(R.string.edit_instance), this::edit);
                 ui.pressable(edit, Ui.white(10), Ui.LARGE, this::edit);
                 row.addView(ui.size(edit, 52, 52));
-                row.getChildAt(0).setMinimumWidth(ui.dp(170));
-                view.addView(row);
+                // As wide as the page: under the thumb, whichever hand holds the phone.
+                row.getChildAt(0).setLayoutParams(new LinearLayout.LayoutParams(0, ui.dp(52), 1));
+                view.addView(Ui.wide(row));
                 break;
             case CHECKING:
                 view.addView(ui.text(s(R.string.checking), 14, 60));

@@ -405,6 +405,8 @@ impl Game<'_> {
             }
             if touch.phase == winit::event::TouchPhase::Started {
                 self.touch_seen();
+                // Last device wins: a controller's glyphs and focus go.
+                self.pad_yield_input(event_loop);
             }
             // The pack reload's overlay takes no input, as the inner
             // handler's gate has it: a new finger or a drag behind it
@@ -780,10 +782,12 @@ impl ApplicationHandler for Game<'_> {
             return;
         }
         debug_keys::warm_debug_cpu();
-        self.hidden_cursor = Some(event_loop.create_custom_cursor(
-            winit::window::CustomCursor::from_rgba(vec![0, 0, 0, 0], 1, 1, 0, 0)
-                .expect("the transparent cursor is a valid one-pixel image"),
-        ));
+        self.hidden_cursor = Some(
+            event_loop.create_custom_cursor(
+                winit::window::CustomCursor::from_rgba(vec![0, 0, 0, 0], 1, 1, 0, 0)
+                    .expect("the transparent cursor is a valid one-pixel image"),
+            ),
+        );
         // The Window constructor: created fullscreen when options.txt or --fullscreen says so.
         let fullscreen = self.settings.fullscreen || self.options.fullscreen;
         let size = self.options.window_size.map(f64::from);

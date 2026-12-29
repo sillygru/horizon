@@ -68,6 +68,9 @@ public final class MainActivity extends Activity {
         frame();
         setup.changed = () -> pages[page].rebuild();
         open(state == null ? 0 : state.getInt("page"));
+        if (state == null) {
+            shared(getIntent());
+        }
         refresh();
     }
 
@@ -296,11 +299,21 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Starts the game, once the instance's native mods are built into it. */
+    void play() {
+        if (Build.possible(this) && Build.needed(home())) {
+            Build build = new Build(this);
+            build.trusted(build::play);
+        } else {
+            start(null);
+        }
+    }
+
     /**
-     * Starts the game on the instance. The game reads {@code resources}, {@code game} and
+     * Starts the game on the instance: the APK's, or the one in {@code built}. It reads {@code resources}, {@code game} and
      * {@code home} in one folder: for any instance but the first, that folder links to them.
      */
-    void play() {
+    void start(File built) {
         Intent game = new Intent(this, GameActivity.class);
         File files = getFilesDir();
         if (!home().equals(new File(files, "game"))) {
@@ -315,6 +328,9 @@ public final class MainActivity extends Activity {
                 return;
             }
             game.putExtra(GameActivity.FILES, folder.getPath());
+        }
+        if (built != null) {
+            game.putExtra(GameActivity.BUILT, built.getPath());
         }
         startActivity(game);
     }
@@ -345,38 +361,80 @@ public final class MainActivity extends Activity {
         if (uri == null) {
             return;
         }
-        Consumer<File> then = opened;
-        File from = saving;
-        new Thread(() -> {
-            String error = null;
-            File copy = null;
-            try {
-                if (request == OPEN) {
-                    copy = new File(getCacheDir(), "picked/" + name(uri));
-                    copy.getParentFile().mkdirs();
-                    try (InputStream in = getContentResolver().openInputStream(uri)) {
-                        Files.copy(in, copy.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                    }
-                } else if (from != null) {
-                    try (OutputStream out = getContentResolver().openOutputStream(uri)) {
-                        Files.copy(from.toPath(), out);
-                    }
+        if (request == OPEN) {
+            read(uri, opened);
+        } else {
+            File from = saving;
+            documents(() -> {
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    Files.copy(from.toPath(), out);
                 }
-            } catch (IOException | RuntimeException e) {
-                error = e.toString();
+                return null;
+            }, saved -> say(getString(R.string.saved)));
+        }
+    }
+
+    /** {@code then} gets a copy of the document that the launcher can read. */
+    private void read(Uri uri, Consumer<File> then) {
+        documents(() -> {
+            File copy = new File(getCacheDir(), "picked/" + name(uri));
+            copy.getParentFile().mkdirs();
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                Files.copy(in, copy.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
-            File picked = copy;
-            String why = error;
-            runOnUiThread(() -> {
-                if (why != null) {
-                    say(why);
-                } else if (picked != null && then != null) {
-                    then.accept(picked);
-                } else {
-                    say(getString(R.string.saved));
-                }
-            });
+            return copy;
+        }, then);
+    }
+
+    private void documents(java.util.concurrent.Callable<File> work, Consumer<File> then) {
+        new Thread(() -> {
+            try {
+                File file = work.call();
+                runOnUiThread(() -> then.accept(file));
+            } catch (Exception e) {
+                runOnUiThread(() -> say(e.toString()));
+            }
         }, "documents").start();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        shared(intent);
+    }
+
+    /** Another app opened or sent a file with this one: asks, then adds it to the instance. */
+    private void shared(Intent intent) {
+        Uri uri = Intent.ACTION_VIEW.equals(intent.getAction()) ? intent.getData()
+                : Intent.ACTION_SEND.equals(intent.getAction())
+                        ? intent.getParcelableExtra(Intent.EXTRA_STREAM) : null;
+        if (uri == null) {
+            return;
+        }
+        read(uri, file -> {
+            Sheet sheet = new Sheet(ui, getString(R.string.import_named, file.getName()),
+                    getString(R.string.import_note, instance.optString("name")));
+            sheet.buttons(ui.solid(R.drawable.glass_download_04, getString(R.string.import_file),
+                    () -> {
+                        sheet.close();
+                        if (file.getName().endsWith(".hmod")) {
+                            try {
+                                Build.add(file, home());
+                                say(getString(R.string.imported));
+                            } catch (IOException e) {
+                                say(e.toString());
+                            }
+                            refresh();
+                            return;
+                        }
+                        busy(getString(R.string.working));
+                        launcher.change((json, error) -> {
+                            say(error != null ? error : getString(R.string.imported));
+                            refresh();
+                        }, line -> { }, "instance", "import", file.getPath(), "--instance", id());
+                    }));
+            sheet.show();
+        });
     }
 
     /** The picked file's own name, without any folder in it. */

@@ -7,6 +7,9 @@
 mod thread_keys;
 
 #[cfg(target_os = "android")]
+mod controllers;
+
+#[cfg(target_os = "android")]
 use horizon_client::entry::{self, AndroidApp};
 #[cfg(target_os = "android")]
 use std::path::PathBuf;
@@ -31,11 +34,12 @@ fn android_main(app: AndroidApp) {
         path("home"),
         "--developer-single-player".into(),
     ]);
+    controllers::start(&app);
     entry::set_android_app(app);
     // As horizon-game's `main` starts it, minus the main-stack check (GameActivity sizes this
     // thread's stack) and the compile child, which an app can't run.
     horizon_game::give_menu_look();
     horizon_mod_host::register_platform();
     let startup = entry::prepare();
-    horizon_mod_host::main_with(Vec::new(), &[], &[], startup);
+    horizon_mod_host::start(startup);
 }

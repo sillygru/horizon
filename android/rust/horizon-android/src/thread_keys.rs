@@ -2,6 +2,9 @@
 //! a pthread key of its own there, a process has at most 128 of those, and std aborts without one;
 //! the game has hundreds. `build.rs` has the linker send every use of the four key functions in
 //! this library here, where all keys share one real key: it holds each thread's table of values.
+//!
+//! With native mods the game is several libraries. Then this file alone is one too
+//! (`horizon_key_library`, tools/prebuilt_android), which stands in front of libc for all of them.
 
 use std::ffi::{c_int, c_void};
 use std::ptr::null_mut;
@@ -18,6 +21,7 @@ const EAGAIN: c_int = 11;
 const ENOMEM: c_int = 12;
 const EINVAL: c_int = 22;
 
+#[cfg(not(horizon_key_library))]
 unsafe extern "C" {
     #[cfg_attr(target_os = "android", link_name = "__real_pthread_key_create")]
     fn pthread_key_create(key: *mut Key, destructor: Option<Destructor>) -> c_int;
@@ -27,9 +31,61 @@ unsafe extern "C" {
     fn pthread_getspecific(key: Key) -> *mut c_void;
     #[cfg_attr(target_os = "android", link_name = "__real_pthread_setspecific")]
     fn pthread_setspecific(key: Key, value: *const c_void) -> c_int;
+}
+
+unsafe extern "C" {
     // Not Rust's allocator, which may use thread-locals itself.
     fn calloc(count: usize, size: usize) -> *mut c_void;
     fn free(memory: *mut c_void);
+}
+
+#[cfg(horizon_key_library)]
+use libc_keys::{pthread_getspecific, pthread_key_create, pthread_key_delete, pthread_setspecific};
+
+/// libc's functions, which this library's own have the names of.
+#[cfg(horizon_key_library)]
+mod libc_keys {
+    use super::*;
+    use std::ffi::{CStr, c_char};
+
+    unsafe extern "C" {
+        fn dlopen(file: *const c_char, flags: c_int) -> *mut c_void;
+        fn dlsym(library: *mut c_void, name: *const c_char) -> *mut c_void;
+    }
+
+    fn find(known: &AtomicUsize, name: &CStr) -> usize {
+        let mut function = known.load(Ordering::Relaxed);
+        if function == 0 {
+            // SAFETY: both strings end in a zero, and 1 is RTLD_LAZY.
+            function = unsafe { dlsym(dlopen(c"libc.so".as_ptr(), 1), name.as_ptr()) } as usize;
+            if function == 0 {
+                std::process::abort();
+            }
+            known.store(function, Ordering::Relaxed);
+        }
+        function
+    }
+
+    macro_rules! from_libc {
+        ($name:ident, $c:literal, ($($arg:ident: $type:ty),*) -> $out:ty) => {
+            /// # Safety
+            /// As libc's.
+            pub(super) unsafe fn $name($($arg: $type),*) -> $out {
+                static KNOWN: AtomicUsize = AtomicUsize::new(0);
+                let function = find(&KNOWN, $c);
+                // SAFETY: libc's function of this name has this type.
+                unsafe {
+                    std::mem::transmute::<usize, unsafe extern "C" fn($($type),*) -> $out>(function)(
+                        $($arg),*
+                    )
+                }
+            }
+        };
+    }
+    from_libc!(pthread_key_create, c"pthread_key_create", (key: *mut Key, destructor: Option<Destructor>) -> c_int);
+    from_libc!(pthread_key_delete, c"pthread_key_delete", (key: Key) -> c_int);
+    from_libc!(pthread_getspecific, c"pthread_getspecific", (key: Key) -> *mut c_void);
+    from_libc!(pthread_setspecific, c"pthread_setspecific", (key: Key, value: *const c_void) -> c_int);
 }
 
 /// The real key plus one; zero until the first key is made.
@@ -51,8 +107,9 @@ fn table() -> *mut *mut c_void {
 
 /// # Safety
 /// As `pthread_key_create`.
+#[cfg_attr(horizon_key_library, unsafe(export_name = "pthread_key_create"))]
 #[cfg_attr(
-    target_os = "android",
+    all(target_os = "android", not(horizon_key_library)),
     unsafe(export_name = "__wrap_pthread_key_create")
 )]
 unsafe extern "C" fn create(key: *mut Key, destructor: Option<Destructor>) -> c_int {
@@ -84,8 +141,9 @@ unsafe extern "C" fn create(key: *mut Key, destructor: Option<Destructor>) -> c_
 
 /// # Safety
 /// As `pthread_key_delete`.
+#[cfg_attr(horizon_key_library, unsafe(export_name = "pthread_key_delete"))]
 #[cfg_attr(
-    target_os = "android",
+    all(target_os = "android", not(horizon_key_library)),
     unsafe(export_name = "__wrap_pthread_key_delete")
 )]
 unsafe extern "C" fn delete(key: Key) -> c_int {
@@ -100,8 +158,9 @@ unsafe extern "C" fn delete(key: Key) -> c_int {
 
 /// # Safety
 /// As `pthread_getspecific`.
+#[cfg_attr(horizon_key_library, unsafe(export_name = "pthread_getspecific"))]
 #[cfg_attr(
-    target_os = "android",
+    all(target_os = "android", not(horizon_key_library)),
     unsafe(export_name = "__wrap_pthread_getspecific")
 )]
 unsafe extern "C" fn get(key: Key) -> *mut c_void {
@@ -115,8 +174,9 @@ unsafe extern "C" fn get(key: Key) -> *mut c_void {
 
 /// # Safety
 /// As `pthread_setspecific`.
+#[cfg_attr(horizon_key_library, unsafe(export_name = "pthread_setspecific"))]
 #[cfg_attr(
-    target_os = "android",
+    all(target_os = "android", not(horizon_key_library)),
     unsafe(export_name = "__wrap_pthread_setspecific")
 )]
 unsafe extern "C" fn set(key: Key, value: *const c_void) -> c_int {

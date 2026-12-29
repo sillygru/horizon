@@ -2352,6 +2352,7 @@ dependencies = [
  "horizon-client",
  "horizon-game",
  "horizon-mod-host",
+ "jni 0.21.1",
 ]
 
 [[package]]

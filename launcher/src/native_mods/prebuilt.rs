@@ -767,8 +767,12 @@ pub(super) fn rustc_with(rust: &Toolchain, search: &[&Path], edition: &str) -> C
         "-C",
         OPT_LEVEL,
     ]);
+    // The compiler on Android is another system's (`rust_toolchain/android.rs`).
+    if cfg!(target_os = "android") {
+        cmd.args(["--target", rust.host.target]);
+    }
     if let Some(origin) = match std::env::consts::OS {
-        "linux" => Some("-Wl,-rpath,$ORIGIN"),
+        "linux" | "android" => Some("-Wl,-rpath,$ORIGIN"),
         "macos" => Some("-Wl,-rpath,@loader_path"),
         _ => None,
     } {

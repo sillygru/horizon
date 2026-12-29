@@ -14,7 +14,8 @@ def values(args: list[str], flag: str) -> list[str]:
 
 
 def phone_args(args: list[str], host: str, out: Path, libraries: str) -> list[str]:
-    """`args` for the phone's host: its own output folder, and the libraries already built into it."""
+    """`args` for the phone's host: its own output folder, and the libraries already built into it. This computer's
+    folders stay for their macros; rustc passes over a library for another target."""
     made: list[str] = []
     skip = False
     for i, arg in enumerate(args):
@@ -28,11 +29,12 @@ def phone_args(args: list[str], host: str, out: Path, libraries: str) -> list[st
         elif arg == "-C" and following.startswith(("linker", "incremental", "link-arg")):
             skip = True
         elif arg == "-L" and following.startswith("dependency="):
-            made += [arg, f"dependency={out}"]
+            made += [arg, following, arg, f"dependency={out}"]
             skip = True
         elif arg == "--extern" and "=" in following:
             name, _, path = following.partition("=")
-            made += [arg, f"{name}={out / Path(path).name}"]
+            # A macro runs in the compiler of this computer, so it stays this computer's.
+            made += [arg, following if path.endswith(".so") else f"{name}={out / Path(path).name}"]
             skip = True
         else:
             made.append(arg)
@@ -50,9 +52,9 @@ def main() -> int:
         # First, as cargo goes on to the crates that use this one once the other compile writes its metadata. Cargo
         # reads this process's output for that compile's artifacts: this one says only what went wrong.
         phone = subprocess.run([rustc, *made], capture_output=True, text=True)
+        # Not every build tool needs to build there; a macro mods do need is missed when it is stamped.
         if phone.returncode:
-            sys.stderr.write(phone.stderr)
-            return phone.returncode
+            sys.stderr.write(f"not built for the phone: {values(args, '--crate-name')}\n{phone.stderr}")
     return subprocess.call([rustc, *args])
 
 

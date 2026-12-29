@@ -11,6 +11,7 @@ mod cli_tools;
 mod developer_play;
 #[path = "../../../../launcher/src/game_tools.rs"]
 mod game_tools;
+mod kit;
 #[path = "../../../../launcher/src/mcp.rs"]
 mod mcp;
 #[path = "../../../../launcher/src/perf.rs"]
@@ -25,5 +26,13 @@ mod startup {
 }
 
 fn main() {
+    // Cargo starts this program in the compiler's place while it builds mods with crates.
+    if let Some(code) = horizon_launcher::native_mods::internals_rustc_wrapper() {
+        std::process::exit(code);
+    }
+    if let Err(error) = kit::native_build() {
+        eprintln!("error: {error}");
+        std::process::exit(1);
+    }
     std::process::exit(cli::run().unwrap_or(2));
 }

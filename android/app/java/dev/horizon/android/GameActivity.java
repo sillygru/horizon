@@ -1,11 +1,13 @@
 package dev.horizon.android;
 
 import android.app.NativeActivity;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.system.ErrnoException;
 import android.system.Os;
+import android.view.Display;
+import android.view.Surface;
+import android.view.SurfaceHolder;
 import android.view.View;
 import android.view.WindowManager;
 import java.io.File;
@@ -19,6 +21,12 @@ import java.nio.file.StandardCopyOption;
 public final class GameActivity extends NativeActivity {
     /** The folder with the instance's resources, game and home ({@link MainActivity#play}). */
     static final String FILES = "dev.horizon.android.FILES";
+
+    /** The folder of a game built with native mods ({@link Build}); without it, the APK's plays. */
+    static final String BUILT = "dev.horizon.android.BUILT";
+    private static final String BUILT_LIBRARY = "horizon-client";
+
+    private ClassLoader builtLoader;
 
     /**
      * The game's thread is a Rust thread, 2 MiB by default. Mods run on it, and need what
@@ -35,7 +43,24 @@ public final class GameActivity extends NativeActivity {
             Os.setenv("RUST_MIN_STACK", Integer.toString(STACK_BYTES), true);
             Os.setenv("HORIZON_ANDROID_FILES",
                     instance != null ? instance : files.getPath(), true);
-            Os.setenv("HORIZON_ANDROID_PROGRAM", program(files).getPath(), true);
+            // The app's touch controls are every instance's.
+            File touch = Touch.file(this);
+            if (touch.isFile()) {
+                Files.copy(touch.toPath(), new File(instance != null ? instance : files.getPath(),
+                        "game/" + Touch.FILE).toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            String built = getIntent().getStringExtra(BUILT);
+            File program = program(files);
+            if (built != null) {
+                File own = new File(built, program.getName());
+                for (File file : program.getParentFile().listFiles()) {
+                    Files.copy(file.toPath(), new File(built, file.getName()).toPath(),
+                            StandardCopyOption.REPLACE_EXISTING);
+                }
+                program = own;
+                builtLoader = new BuiltLoader(built);
+            }
+            Os.setenv("HORIZON_ANDROID_PROGRAM", program.getPath(), true);
             Os.setenv("HORIZON_ANDROID_COMPILER",
                     getApplicationInfo().nativeLibraryDir + "/libhorizon_setup.so", true);
             Os.setenv("HOME", files.getPath(), true);
@@ -44,11 +69,55 @@ public final class GameActivity extends NativeActivity {
             throw new IllegalStateException(e);
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
             getWindow().getAttributes().layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
+        getWindow().getAttributes().preferredRefreshRate = fastest();
         super.onCreate(state);
+    }
+
+    /** The screen's fastest rate at the size it has now: phones keep a game at 60 Hz unasked. */
+    private float fastest() {
+        Display.Mode now = getWindowManager().getDefaultDisplay().getMode();
+        float rate = now.getRefreshRate();
+        for (Display.Mode mode : getWindowManager().getDefaultDisplay().getSupportedModes()) {
+            if (mode.getPhysicalWidth() == now.getPhysicalWidth()
+                    && mode.getPhysicalHeight() == now.getPhysicalHeight()) {
+                rate = Math.max(rate, mode.getRefreshRate());
+            }
+        }
+        return rate;
+    }
+
+    @Override
+    public void surfaceCreated(SurfaceHolder holder) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            holder.getSurface().setFrameRate(fastest(), Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+        }
+        super.surfaceCreated(holder);
+    }
+
+    /** NativeActivity asks its class loader where its library is, and lets it load from there. */
+    @Override
+    public ClassLoader getClassLoader() {
+        return builtLoader != null ? builtLoader : super.getClassLoader();
+    }
+
+    private final class BuiltLoader extends dalvik.system.PathClassLoader {
+        private final String folder;
+
+        BuiltLoader(String folder) {
+            super("", folder + ":" + getApplicationInfo().nativeLibraryDir,
+                    GameActivity.super.getClassLoader());
+            this.folder = folder;
+        }
+
+        @Override
+        public String findLibrary(String name) {
+            return name.equals("horizon_android") ? folder + "/" + BUILT_LIBRARY
+                    : super.findLibrary(name);
+        }
     }
 
     /**

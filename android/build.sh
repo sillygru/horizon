@@ -3,6 +3,8 @@
 #   android/build.sh [arm64-v8a|x86_64]     x86_64 is for the emulator
 # HORIZON_ANDROID_GAME takes an already built libhorizon_android.so instead of building the game,
 # for work on the app alone: it must be from this game version.
+# HORIZON_ANDROID_KIT takes the mod kit, OUT of `tools/prebuilt_game.py build OUT --phone TARGET`:
+# with it the app builds native mods. It must be from this commit.
 # Needs ANDROID_HOME (build-tools, a platform, an ndk), a JDK 17 or newer, and the Rust target.
 # HORIZON_ANDROID_KEYSTORE signs with your own key (alias "horizon", password in
 # HORIZON_ANDROID_KEYSTORE_PASSWORD); without it, a debug key made once in ~/.android.
@@ -67,6 +69,17 @@ cp "$parity"/*.java "$stage/apk/assets/setup/$parity/"
 # What the game's WebAssembly mods share.
 cargo run --locked -p cargo-horizon-mod -- wasm-std "$stage/apk/assets/horizon-wasm-std.wasm"
 
+kit=${HORIZON_ANDROID_KIT:-}
+if [ -n "$kit" ]; then
+    # Unpacked by the launcher program's kit.rs, which has no more than `xz -9`'s memory for it.
+    python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["commit"])' \
+        "$kit/horizon-prebuilt.json" > "$stage/apk/assets/mod-kit.txt"
+    mkdir "$stage/kit"
+    ln -s "$kit" "$stage/kit/sdk"
+    ln -s "$kit-tools" "$stage/kit/tools"
+    tar -C "$stage/kit" -chf - sdk tools | xz -9 -T2 > "$stage/apk/assets/mod-kit.tar.xz"
+fi
+
 cp -R android/app/res/. "$stage/res/"
 # The launcher's own mark, icons and fonts.
 cp packaging/icons/hicolor/256x256/apps/horizon.png "$stage/res/drawable-nodpi/mark.png"
@@ -88,7 +101,7 @@ javac -nowarn -Xlint:-options --release 11 -cp "$platform" -d "$stage/classes" @
 find "$stage/classes" -name '*.class' > "$stage/class-files"
 "$tools/d8" --release --min-api "$min_sdk" --lib "$platform" --output "$stage/apk" \
     @"$stage/class-files"
-(cd "$stage/apk" && zip -qr "$stage/unsigned.apk" .)
+(cd "$stage/apk" && zip -qr -n .xz "$stage/unsigned.apk" .)
 
 password=${HORIZON_ANDROID_KEYSTORE_PASSWORD:-android}
 keystore=${HORIZON_ANDROID_KEYSTORE:-}
