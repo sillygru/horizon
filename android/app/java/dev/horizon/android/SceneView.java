@@ -2,6 +2,7 @@ package dev.horizon.android;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
@@ -19,6 +20,9 @@ final class SceneView extends View {
     private static final int SKY_TEXEL = 4;
     private static final int BLUR_TEXEL = 6;
 
+    /** Over a picture of any colour, so that the white text on it can be read. */
+    private static final int SHADE = 0x80000000;
+
     private final float density;
     private final Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint sharp = new Paint();
@@ -31,6 +35,11 @@ final class SceneView extends View {
     private Bitmap moving;
     private Bitmap blurred;
     private int[] texels;
+    /** The views on screen that have a {@link Plate}. */
+    final java.util.Set<View> plates = new java.util.HashSet<>();
+    /** The player's own picture, shown in the scene's place, and its file. */
+    private Bitmap picture;
+    private String file = "";
     private final long started = System.nanoTime();
 
     SceneView(Context context) {
@@ -56,6 +65,54 @@ final class SceneView extends View {
         moving = Bitmap.createBitmap(scene.w, scene.h, Bitmap.Config.ARGB_8888);
         texels = new int[scene.w * scene.h];
         blurred = blur(width, height);
+        if (!file.isEmpty()) {
+            read(file, width, height);
+        }
+    }
+
+    /** Shows the picture in {@code path} from now on; empty shows the scene again. */
+    void picture(String path) {
+        if (path.equals(file)) {
+            return;
+        }
+        file = path;
+        if (path.isEmpty()) {
+            picture = null;
+            if (scene != null) {
+                blurred = blur(getWidth(), getHeight());
+            }
+            all();
+        } else if (scene != null) {
+            read(path, getWidth(), getHeight());
+        }
+    }
+
+    private void read(String path, int width, int height) {
+        new Thread(() -> {
+            BitmapFactory.Options size = new BitmapFactory.Options();
+            size.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(path, size);
+            BitmapFactory.Options smaller = new BitmapFactory.Options();
+            smaller.inSampleSize = Math.max(1,
+                    Math.min(size.outWidth / width, size.outHeight / height));
+            Bitmap read = BitmapFactory.decodeFile(path, smaller);
+            post(() -> {
+                // Another was chosen, or the phone was turned, while this one was read.
+                if (read == null || !path.equals(file) || width != getWidth()
+                        || height != getHeight()) {
+                    return;
+                }
+                picture = read;
+                blurred = blur(width, height);
+                all();
+            });
+        }, "picture").start();
+    }
+
+    /** Draws the view and the plates, which show parts of it. */
+    private void all() {
+        invalidate();
+        plates.forEach(View::invalidate);
     }
 
     private Bitmap blur(int width, int height) {
@@ -123,12 +180,23 @@ final class SceneView extends View {
             return;
         }
         paint(canvas, getWidth(), getHeight(), (System.nanoTime() - started) / 1e9);
-        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+        if (picture == null && android.animation.ValueAnimator.areAnimatorsEnabled()) {
             postInvalidateDelayed(FRAME_MILLIS);
         }
     }
 
     private void paint(Canvas canvas, int width, int height, double time) {
+        if (picture != null) {
+            // Its middle, filling the view.
+            float scale = Math.max((float) width / picture.getWidth(),
+                    (float) height / picture.getHeight());
+            float w = picture.getWidth() * scale;
+            float h = picture.getHeight() * scale;
+            to.set((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2);
+            canvas.drawBitmap(picture, null, to, smooth);
+            canvas.drawColor(SHADE);
+            return;
+        }
         layer(canvas, sky, width, height, smooth);
         for (Scene.Star s : scene.stars) {
             double twinkle = 0.7 + 0.3 * Math.sin(time * s.speed + s.phase);

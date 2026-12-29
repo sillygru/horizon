@@ -58,6 +58,9 @@ final class Ui {
         this.activity = activity;
         this.scene = scene;
         accent(look(activity).getString("accent", ACCENTS[0]));
+        if (scene != null) {
+            scene.picture(look(activity).getString("background", ""));
+        }
         density = activity.getResources().getDisplayMetrics().density;
         regular = activity.getResources().getFont(R.font.geist_regular);
         medium = activity.getResources().getFont(R.font.geist_medium);
@@ -76,6 +79,12 @@ final class Ui {
         int before = ACCENT;
         accent(name);
         return ACCENT != before;
+    }
+
+    /** Shows the player's picture behind the pages; empty for the scene. */
+    void keepBackground(String path) {
+        look(activity).edit().putString("background", path).apply();
+        scene.picture(path);
     }
 
     private static void accent(String name) {

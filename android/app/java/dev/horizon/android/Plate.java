@@ -40,11 +40,13 @@ final class Plate extends Drawable {
 
             @Override
             public void onViewAttachedToWindow(View v) {
+                scene.plates.add(v);
                 v.getViewTreeObserver().addOnScrollChangedListener(moved);
             }
 
             @Override
             public void onViewDetachedFromWindow(View v) {
+                scene.plates.remove(v);
                 v.getViewTreeObserver().removeOnScrollChangedListener(moved);
             }
         });

@@ -143,6 +143,10 @@
     <string name="accent_amber">Amber</string>
     <string name="accent_red">Red</string>
     <string name="accent_pink">Pink</string>
+    <string name="background">Background picture</string>
+    <string name="background_own">Your picture. Tap to choose another.</string>
+    <string name="background_scene">Horizon\'s landscape. Tap to choose a picture.</string>
+    <string name="background_reset">Reset</string>
     <string name="build_tools">Native mod compiler</string>
     <string name="build_tools_size">Compiler, mod kit and build files: %1$s</string>
     <string name="delete_tools">Delete the native mod compiler?</string>

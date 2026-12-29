@@ -29,6 +29,9 @@ final class SettingsPage extends Page {
             if (!text(settings, "accent").isEmpty() && ui.keepAccent(text(settings, "accent"))) {
                 app.show();
             }
+            if (settings.length() > 0) {
+                ui.keepBackground(text(settings, "background"));
+            }
             rebuild();
         }, "settings");
         app.launcher.read((json, error) -> {
@@ -145,6 +148,13 @@ final class SettingsPage extends Page {
         }
         box.addView(Ui.wide(row));
         card.addView(Ui.wide(box));
+        boolean own = !text(settings, "background").isEmpty();
+        card.addView(ui.listRow(null, s(R.string.background),
+                s(own ? R.string.background_own : R.string.background_scene),
+                own ? ui.quiet(0, s(R.string.background_reset), () ->
+                        app.change(R.string.saved, "settings", "background", "default")) : null,
+                () -> app.pick(f -> app.change(R.string.saved, "settings", "background",
+                        f.getPath()))));
     }
 
     private void touch() {
