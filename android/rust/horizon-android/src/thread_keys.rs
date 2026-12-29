@@ -10,6 +10,10 @@ use std::ffi::{c_int, c_void};
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
+#[cfg(horizon_key_library)]
+#[path = "malloc.rs"]
+mod malloc;
+
 type Key = u32;
 type Destructor = unsafe extern "C" fn(*mut c_void);
 
@@ -33,6 +37,7 @@ unsafe extern "C" {
     fn pthread_setspecific(key: Key, value: *const c_void) -> c_int;
 }
 
+#[cfg(not(horizon_key_library))]
 unsafe extern "C" {
     // Not Rust's allocator, which may use thread-locals itself.
     fn calloc(count: usize, size: usize) -> *mut c_void;
@@ -40,7 +45,9 @@ unsafe extern "C" {
 }
 
 #[cfg(horizon_key_library)]
-use libc_keys::{pthread_getspecific, pthread_key_create, pthread_key_delete, pthread_setspecific};
+use libc_keys::{
+    calloc, free, pthread_getspecific, pthread_key_create, pthread_key_delete, pthread_setspecific,
+};
 
 /// libc's functions, which this library's own have the names of.
 #[cfg(horizon_key_library)]
@@ -53,7 +60,7 @@ mod libc_keys {
         fn dlsym(library: *mut c_void, name: *const c_char) -> *mut c_void;
     }
 
-    fn find(known: &AtomicUsize, name: &CStr) -> usize {
+    pub(super) fn find(known: &AtomicUsize, name: &CStr) -> usize {
         let mut function = known.load(Ordering::Relaxed);
         if function == 0 {
             // SAFETY: both strings end in a zero, and 1 is RTLD_LAZY.
@@ -72,7 +79,7 @@ mod libc_keys {
             /// As libc's.
             pub(super) unsafe fn $name($($arg: $type),*) -> $out {
                 static KNOWN: AtomicUsize = AtomicUsize::new(0);
-                let function = find(&KNOWN, $c);
+                let function = $crate::libc_keys::find(&KNOWN, $c);
                 // SAFETY: libc's function of this name has this type.
                 unsafe {
                     std::mem::transmute::<usize, unsafe extern "C" fn($($type),*) -> $out>(function)(
@@ -82,6 +89,10 @@ mod libc_keys {
             }
         };
     }
+    pub(super) use from_libc;
+    // libc's own, as this library's `malloc` uses a thread's values itself.
+    from_libc!(calloc, c"calloc", (count: usize, size: usize) -> *mut c_void);
+    from_libc!(free, c"free", (memory: *mut c_void) -> ());
     from_libc!(pthread_key_create, c"pthread_key_create", (key: *mut Key, destructor: Option<Destructor>) -> c_int);
     from_libc!(pthread_key_delete, c"pthread_key_delete", (key: Key) -> c_int);
     from_libc!(pthread_getspecific, c"pthread_getspecific", (key: Key) -> *mut c_void);

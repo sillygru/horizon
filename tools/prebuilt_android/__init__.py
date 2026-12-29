@@ -27,9 +27,14 @@ ROOT = WRAPPER.parent.parent.parent
 # The crate whose `android_main` starts the game: its folder is outside crates/.
 GAME = "horizon-android"
 MIN_SDK = 28
+# The first whose kernel policy lets the phone's compiler run (Build.java), and it has thread-locals of its own.
+MODS_SDK = 31
 # What GameActivity loads (a library under the executable's name, which the launcher installs), and the library in
 # front of Android's libc (thread_keys.rs).
 LIBRARY, KEYS = "horizon-client", "libhorizon_thread_keys.so"
+# mimalloc as third_party/libmimalloc-sys builds it for the game.
+ALLOCATOR = ROOT / "third_party/libmimalloc-sys/c_src/mimalloc/v3"
+MIMALLOC = ("-DMI_ENABLE_LARGE_PAGES=0", "-DMI_DEBUG=0", "-DMI_BUILD_RELEASE", "-DNDEBUG")
 # Phones with 16 KiB pages load only libraries aligned for them. NativeActivity finds `android_main` by name.
 LINK_FLAGS = ("-C", "link-arg=-Wl,-z,max-page-size=16384")
 
@@ -41,9 +46,9 @@ def features(game: str) -> list[str]:
             "--features", ",".join(f"{game}/{feature}" for feature in ("audio", "horizon-extras", "system-allocator"))]
 
 
-def compiler(target: str) -> Path:
+def compiler(target: str, sdk: int = MIN_SDK) -> Path:
     ndk = Path(os.environ["ANDROID_NDK_HOME"])
-    return next(ndk.glob("toolchains/llvm/prebuilt/*")) / "bin" / f"{target}{MIN_SDK}-clang"
+    return next(ndk.glob("toolchains/llvm/prebuilt/*")) / "bin" / f"{target}{sdk}-clang"
 
 
 def environment(target: str, out: Path) -> dict[str, str]:
@@ -108,9 +113,15 @@ def game_library(target: str, out: Path, parts: Path, macros: Path, environment:
               "-C", f"linker={compiler(target)}", *LINK_FLAGS]
     environment = {key: value for key, value in environment.items() if key != "RUSTC_WRAPPER"}
     run = lambda *arguments: subprocess.run([*common, *map(str, arguments)], check=True, env=environment)
+    # Bionic's own thread-locals, which take no memory from the allocator that uses them.
+    clang, allocator = compiler(target, MODS_SDK), out / "mimalloc.o"
+    subprocess.run([clang, "-c", "-O3", "-fPIC", "-fvisibility=hidden", *MIMALLOC, f"-I{ALLOCATOR / 'include'}",
+                    f"-I{ALLOCATOR / 'src'}", ALLOCATOR / "src/static.c", "-o", allocator], check=True)
     run("--crate-name", "horizon_thread_keys", "--cfg", "horizon_key_library", "-C", "panic=abort",
+        "-C", f"linker={clang}", "-C", f"link-arg={allocator}",
         "-C", f"link-arg=-Wl,-soname,{KEYS}", "-o", out / "deps" / KEYS,
         ROOT / "android/rust" / GAME / "src/thread_keys.rs")
+    allocator.unlink()
     start = out / "start.rs"
     start.write_text("extern crate horizon_android;\n")
     library, = parts.glob("libhorizon_android-*.rlib")

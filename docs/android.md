@@ -32,11 +32,14 @@ PojavLauncher runs the Java game itself through a desktop OpenGL layer. Here Jav
   (`launcher/src/rust_toolchain/android.rs`; the kit's second folder, `OUT-tools`, has the loader and what a link needs).
   The first build downloads about 310 MB, and builds take about 3.5 GB of the phone in all. It needs Android 12: older
   ones end the compiler for system calls they do not know. There is no C compiler, so a mod
-  with C in it, or in a crate it needs, does not build (one of the 120 in the registry in December 2026). The kit also has the game's source,
+  with C in it, or in a crate it needs, does not build (one of 120 tried in December 2026). The kit also has the game's source,
   which mods that change the engine are applied to. The result is a folder like a version's; its `horizon-client` is the library
   that `GameActivity` loads instead of the APK's game (`Build.java`).
 - `tools/prebuilt_android/` has the parts of `prebuilt_game.py` that are for phones only, and says why proc macros are
   built twice.
+- `libhorizon_thread_keys.so` stands in front of Android's libc for the libraries of such a game: more thread-local values
+  than Android has keys for (`thread_keys.rs`), and mimalloc (`malloc.rs`), as Android's allocator holds at most 256 MB of
+  blocks of one size and a game with many mods ended at that.
 
 ## Controls
 
