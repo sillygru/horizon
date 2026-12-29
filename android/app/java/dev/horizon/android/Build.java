@@ -24,6 +24,7 @@ final class Build {
     private static final String FOLDER = "horizon-native-mods";
     private static final String CONTENT = "horizon-mods";
     private static final String LIST = "horizon-mods.txt";
+    private static final String LEFT_OUT = "native-mods-left-out";
     private static final String TRUSTED = "native-mods-trusted";
     /** The compiler, the mod kit and one build. */
     private static final long NEEDED_BYTES = 3500L << 20;
@@ -216,13 +217,48 @@ final class Build {
                     done(whole ? null : app.getString(R.string.build_lost));
                     if (whole) {
                         // Android starts nothing for an app that the player has left.
-                        app.once(() -> app.start(built));
+                        app.once(() -> leftOut(built, () -> app.start(built)));
                     }
                     return;
                 }
             }
             done(error);
         }, "instance", "list");
+    }
+
+    /** Says once for each build which mods it is without, and why; then goes on. */
+    private void leftOut(File built, Runnable then) {
+        StringBuilder list = new StringBuilder();
+        try {
+            JSONArray out = new org.json.JSONObject(new String(
+                    Files.readAllBytes(new File(built, "native-mods.json").toPath()),
+                    java.nio.charset.StandardCharsets.UTF_8)).optJSONArray("left_out");
+            for (int i = 0; out != null && i < out.length(); i++) {
+                String id = out.optJSONObject(i).optString("id");
+                String with = out.optJSONObject(i).optString("with");
+                list.append(i == 0 ? "" : "\n\n").append(
+                        out.optJSONObject(i).optString("why").equals("needs")
+                                ? app.getString(R.string.left_out_needs, id, with)
+                                : with.isEmpty() ? id : with.startsWith(id) ? with
+                                        : id + ": " + with);
+            }
+        } catch (IOException | org.json.JSONException e) {
+            // The game reads the same file, and says what is wrong with it.
+        }
+        android.content.SharedPreferences said =
+                app.getSharedPreferences("app", Context.MODE_PRIVATE);
+        if (list.length() == 0 || built.getName().equals(said.getString(LEFT_OUT, null))) {
+            then.run();
+            return;
+        }
+        Sheet tell = new Sheet(app.ui, app.getString(R.string.left_out), null);
+        tell.add(app.ui.text(list, 13.5f, 85));
+        tell.buttons(app.ui.solid(0, app.getString(R.string.play_without), () -> {
+            said.edit().putString(LEFT_OUT, built.getName()).apply();
+            tell.close();
+            then.run();
+        }), R.string.copy_log, () -> app.copy(list));
+        tell.show();
     }
 
     private void done(String said) {

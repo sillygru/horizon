@@ -164,6 +164,8 @@
     <string name="docs">Documentation</string>
     <string name="native_trust">Allow native mods?</string>
     <string name="native_trust_note">A native mod is Rust code that becomes part of the game. It can do whatever the game can, with your worlds and over the network, so only use ones whose authors you trust.\n\nThey are compiled on this phone. The first time needs a compiler: about 310 MB to download, and 3.5 GB of storage.</string>
+    <string name="left_out">Some mods can\'t play</string>
+    <string name="left_out_needs">%1$s needs %2$s.</string>
     <string name="native_c">One of these mods has parts written in C, which can\'t be built on a phone. Turn it off, and the others work.</string>
     <string name="native_space">Building native mods needs about 3.5 GB of free storage the first time. This phone has %1$s free.</string>
     <string name="native_allow">Allow</string>
