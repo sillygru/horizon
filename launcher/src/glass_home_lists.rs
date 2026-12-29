@@ -62,6 +62,7 @@ impl Launcher {
                 body.child(
                     ui::empty()
                         .flex()
+                        .flex_wrap()
                         .gap(px(4.))
                         .child(tr(
                             "No worlds yet. Make one in the game and it shows up here.",
@@ -300,6 +301,7 @@ impl Launcher {
                 body.child(
                     ui::empty()
                         .flex()
+                        .flex_wrap()
                         .gap(px(4.))
                         .child(tr("No servers saved in this instance."))
                         .child(

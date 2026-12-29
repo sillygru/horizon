@@ -7,7 +7,6 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.system.ErrnoException;
 import android.system.Os;
-import android.view.Display;
 import android.view.InputDevice;
 import android.view.Surface;
 import android.view.SurfaceHolder;
@@ -20,15 +19,20 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /** The game: loads libhorizon_android.so, whose android_main plays it (horizon-android). */
 public final class GameActivity extends NativeActivity {
-    /** The folder with the instance's resources, game and home ({@link MainActivity#play}). */
+    /** The folder with the instance's resources, game and home (launcher/src/android.rs). */
     static final String FILES = "dev.horizon.android.FILES";
 
-    /** The folder of a game built with native mods ({@link Build}); without it, the APK's plays. */
+    /** The folder of a game built with native mods; without it, the APK's plays. */
     static final String BUILT = "dev.horizon.android.BUILT";
     private static final String BUILT_LIBRARY = "horizon-client";
+
+    /** The touch controls' settings, which the launcher keeps beside the game's folders. */
+    private static final String TOUCH = "horizon-touch.json";
 
     private ClassLoader builtLoader;
     private Typing typing;
@@ -51,11 +55,11 @@ public final class GameActivity extends NativeActivity {
             Os.setenv("HORIZON_ANDROID_FILES",
                     instance != null ? instance : files.getPath(), true);
             // The app's touch controls are every instance's.
-            File touch = Touch.file(this);
+            File touch = new File(files, TOUCH);
             new File(instance != null ? instance : files.getPath(), "game").mkdirs();
             if (touch.isFile()) {
                 Files.copy(touch.toPath(), new File(instance != null ? instance : files.getPath(),
-                        "game/" + Touch.FILE).toPath(), StandardCopyOption.REPLACE_EXISTING);
+                        "game/" + TOUCH).toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
             String built = getIntent().getStringExtra(BUILT);
             File program = program(files);
@@ -71,6 +75,15 @@ public final class GameActivity extends NativeActivity {
             Os.setenv("HORIZON_ANDROID_PROGRAM", program.getPath(), true);
             Os.setenv("HORIZON_ANDROID_COMPILER",
                     getApplicationInfo().nativeLibraryDir + "/libhorizon_setup.so", true);
+            File set = new File(instance != null ? instance : files.getPath(), "environment");
+            if (set.isFile()) {
+                for (String line : Files.readAllLines(set.toPath())) {
+                    int at = line.indexOf('=');
+                    if (at > 0) {
+                        Os.setenv(line.substring(0, at), line.substring(at + 1), true);
+                    }
+                }
+            }
             Os.setenv("HOME", files.getPath(), true);
             Os.setenv("TMPDIR", getCacheDir().getPath(), true);
         } catch (ErrnoException | IOException e) {
@@ -81,7 +94,8 @@ public final class GameActivity extends NativeActivity {
             getWindow().getAttributes().layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
-        getWindow().getAttributes().preferredRefreshRate = fastest();
+        getWindow().getAttributes().preferredRefreshRate =
+                LauncherActivity.fastest(getWindowManager().getDefaultDisplay());
         super.onCreate(state);
         typing = new Typing(this, new Typing.Into() {
             @Override
@@ -114,9 +128,16 @@ public final class GameActivity extends NativeActivity {
     @SuppressWarnings("unused")
     void gyro() {
         runOnUiThread(() -> {
-            Touch touch = new Touch(this);
-            if (touch.on(Touch.GYRO, false)) {
-                gyro = new Gyro(this, touch.number(Touch.GYRO_SPEED), GameActivity::turned);
+            JSONObject touch = new JSONObject();
+            try {
+                touch = new JSONObject(new String(Files.readAllBytes(
+                        new File(getFilesDir(), TOUCH).toPath()), StandardCharsets.UTF_8));
+            } catch (IOException | JSONException e) {
+                // None yet.
+            }
+            if (touch.optBoolean("gyro")) {
+                gyro = new Gyro(this, (float) touch.optDouble("gyro_speed", 1),
+                        GameActivity::turned);
                 if (front) {
                     gyro.start();
                 }
@@ -142,23 +163,12 @@ public final class GameActivity extends NativeActivity {
         super.onPause();
     }
 
-    /** The screen's fastest rate at the size it has now: phones keep a game at 60 Hz unasked. */
-    private float fastest() {
-        Display.Mode now = getWindowManager().getDefaultDisplay().getMode();
-        float rate = now.getRefreshRate();
-        for (Display.Mode mode : getWindowManager().getDefaultDisplay().getSupportedModes()) {
-            if (mode.getPhysicalWidth() == now.getPhysicalWidth()
-                    && mode.getPhysicalHeight() == now.getPhysicalHeight()) {
-                rate = Math.max(rate, mode.getRefreshRate());
-            }
-        }
-        return rate;
-    }
-
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            holder.getSurface().setFrameRate(fastest(), Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+            holder.getSurface().setFrameRate(
+                    LauncherActivity.fastest(getWindowManager().getDefaultDisplay()),
+                    Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
         }
         super.surfaceCreated(holder);
     }
@@ -243,6 +253,14 @@ public final class GameActivity extends NativeActivity {
      */
     @Override
     protected void onDestroy() {
+        String instance = getIntent().getStringExtra(FILES);
+        try {
+            // The launcher takes any other end for a crash (launcher/src/android.rs).
+            Files.write(new File(instance != null ? instance : getFilesDir().getPath(), "ended")
+                    .toPath(), new byte[0]);
+        } catch (IOException e) {
+            // Then it says that the game crashed.
+        }
         Process.killProcess(Process.myPid());
         super.onDestroy();
     }

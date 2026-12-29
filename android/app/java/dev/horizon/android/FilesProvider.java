@@ -1,5 +1,7 @@
 package dev.horizon.android;
 
+import android.content.Context;
+import android.content.Intent;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.os.CancellationSignal;
@@ -31,10 +33,17 @@ public final class FilesProvider extends DocumentsProvider {
         return true;
     }
 
-    /** The address of a file in the game folder's logs. */
-    static android.net.Uri uri(String log) {
-        return DocumentsContract.buildDocumentUri("dev.horizon.android.files",
-                ROOT + "/logs/" + log);
+    /** Opens {@code file} in another app; null for one outside the game folder. */
+    static Intent show(Context context, File file) {
+        File files = context.getFilesDir();
+        if (!file.getPath().startsWith(new File(files, ROOT).getPath())) {
+            return null;
+        }
+        String id = file.getPath().substring(files.getPath().length() + 1);
+        return new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(DocumentsContract.buildDocumentUri(
+                        context.getPackageName() + ".files", id), type(file))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
     }
 
     private File base() {

@@ -3,10 +3,16 @@ name = "horizon-android-launcher"
 version = "0.2.0"
 edition = "2021"
 license = "LGPL-3.0-or-later"
-description = "The launcher's commands as a program for the Android app"
+description = "The launcher for the Android app: its window as a library, its commands as a program"
 
 # Apart from the game's builds, like the launcher itself.
 [workspace]
+
+# The launcher's window, from its own main.rs, as the library of LauncherActivity.
+[lib]
+name = "horizon_app"
+path = "../../../launcher/src/main.rs"
+crate-type = ["cdylib"]
 
 [dependencies]
 horizon-launcher = { path = "../../../launcher" }
@@ -20,13 +26,28 @@ same-file = "1"
 clap_complete = "4"
 dirs = "5"
 libc = "0.2"
-# The mod kit in the APK (src/kit.rs).
-tar = { version = "0.4", default-features = false }
-xz4rust = { version = "0.2.3", default-features = false, features = ["std", "crc64"] }
-zip = { version = "9.1.3", default-features = false, features = ["deflate"] }
 horizon-mcp = { path = "../../../crates/horizon-mcp" }
 horizon-port-pack = { path = "../../../crates/horizon-port-pack" }
 horizon-telemetry = { path = "../../../crates/horizon-telemetry" }
+horizon-addresses = { path = "../../../crates/horizon-addresses" }
+horizon-cosmetics = { path = "../../../crates/horizon-cosmetics" }
+horizon-modrinth = { path = "../../../crates/horizon-modrinth" }
+horizon-release-sign = { path = "../../../crates/horizon-release-sign" }
+horizon-theme = { path = "../../../crates/horizon-theme" }
+horizon-launcher-scenery = { path = "../../../launcher/scenery" }
+async-channel = "2"
+futures-util = "0.3"
+horizon-friends = { path = "../../../crates/horizon-friends" }
+sys-locale = "0.3"
+glam = "0.30"
+gpui = { package = "gpui-fast", version = "0.1.15" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+pulldown-cmark = { version = "0.12", default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread", "fs", "io-util", "sync", "time", "macros", "net"] }
+toml = "1.1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+horizon-gpui-android = { path = "../../../launcher/android" }
 
 # As launcher/Cargo.toml has them: patches count only in the workspace built.
 [patch.crates-io]

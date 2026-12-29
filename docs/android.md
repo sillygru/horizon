@@ -5,11 +5,16 @@ with touch controls. No PC is needed at any step.
 
 ## What the app does
 
-The app is the desktop launcher in its [Glass](design-system.md#glass) look: instances, worlds, packs, screenshots, saved
-servers, the mod browser, settings. `MainActivity` and its pages draw it; everything they show and do is the launcher's own
-code, run as a program (`horizon-android-launcher`, [the commands](launcher-commands.md) with `--json`).
+The app is the desktop launcher itself (`launcher/src`), built as `libhorizon_app.so` and drawn by GPUI on Vulkan or OpenGL ES.
+`launcher/android` is GPUI's platform for Android. `LauncherActivity`, a `NativeActivity`, gives it a surface and does what
+only Java may: the keyboard, other apps' files, notifications and starting the game. Under 640 px of width the launcher has a
+phone's layout: the pages along the bottom and the rail as a drawer (`frame.rs`, `NARROW`).
 
-1. **Setup** (`Setup` and the program `horizon-android-setup`), once per Minecraft version:
+What differs on a phone is in `launcher/src/android.rs` and `phone.rs`: a version folder that stands for the game in the APK,
+setup, and Play. An app's window can't be a parent of its game, so Play opens `GameActivity` and starts a small process that
+lives as long as the game does; the launcher watches that one as it watches any game.
+
+1. **Setup** (the program `horizon-android-setup`, which Play starts), once per Minecraft version:
    - downloads the version `research-lock.json` pins from Mojang's servers: the jars, the libraries and the assets,
      each checked against its SHA-1. The APK holds none of Mojang's files;
    - downloads a Java 25 runtime for Android
@@ -34,7 +39,7 @@ PojavLauncher runs the Java game itself through a desktop OpenGL layer. Here Jav
   ones end the compiler for system calls they do not know. There is no C compiler, so a mod
   with C in it, or in a crate it needs, does not build (one of 120 tried in December 2026). The kit also has the game's source,
   which mods that change the engine are applied to. The result is a folder like a version's; its `horizon-client` is the library
-  that `GameActivity` loads instead of the APK's game (`Build.java`).
+  that `GameActivity` loads instead of the APK's game.
 - `tools/prebuilt_android/` has the parts of `prebuilt_game.py` that are for phones only, and says why proc macros are
   built twice.
 - `libhorizon_thread_keys.so` stands in front of Android's libc for the libraries of such a game: more thread-local values
@@ -43,7 +48,7 @@ PojavLauncher runs the Java game itself through a desktop OpenGL layer. Here Jav
 
 ## Controls
 
-- **Touch:** the settings and the layout editor are in the app (`Touch.java`, `TouchActivity.java`). They write
+- **Touch:** the settings and the layout editor are in the launcher (Settings, `touch_page.rs`). They write
   `horizon-touch.json`, one for every instance, which `GameActivity` puts beside the instance's `options.txt`; the game's
   `touch/layout.rs` defines it. In the tap modes a finger on the world is the aim (`android_touch.rs`).
 - **Controllers:** a `NativeActivity` gets their events in the queue with the touches, and winit drops them.
@@ -76,15 +81,15 @@ installs it, or open the APK on the phone. Updates need the same signing key: `H
 |---|---|
 | The activities and the manifest | `android/app` |
 | The game's entry, `android_main` | `android/rust/horizon-android` |
-| The launcher's commands, a program without its window | `android/rust/horizon-android-launcher`, `launcher/src/cli.rs` |
+| The launcher: its window as a library, its commands as a program | `android/rust/horizon-android-launcher`, `launcher/` |
+| GPUI on Android | `launcher/android` |
 | Setup, a plain program that also runs on a desktop | `android/rust/horizon-android-setup` |
 | Touch controls, suspend and resume | `game/interface/android_*.rs`, `window_handler.rs` (`target_os = "android"`) |
 
 The game's files are in the app's private folder: `resources/`, `game/` (saves, `options.txt`) and `home/` (logs).
 `launcher/` is the
-launcher's data folder, with a `trash/` of its own: Android has none. An instance plays from `play/<id>/`, links to the
-resources, its own folder and `home/`. **Uninstalling the app deletes the worlds** (a world's menu backs it up to a file).
-"Copy log" on the Log tab copies the setup's lines and `latest.log`.
+launcher's data folder, with a `trash/` of its own: Android has none. A game plays from `play/`, links to the
+resources, its instance's folder and `home/`. **Uninstalling the app deletes the worlds** (a world's menu backs it up to a file).
 
 ## Limits
 

@@ -43,7 +43,8 @@ else
     cargo build --locked --profile fast --target "$triple" -p horizon-android -p horizon-android-setup
     game="$root/target/$triple/fast/libhorizon_android.so"
 fi
-# The launcher's commands: in the launcher's own workspace's folder, which has its dependencies.
+# The launcher, its window and its commands: in the launcher's own workspace's folder, which has
+# their dependencies.
 (cd android/rust/horizon-android-launcher &&
     CARGO_TARGET_DIR="$root/launcher/target" cargo build --locked --release --target "$triple")
 
@@ -51,9 +52,11 @@ out="$root/target/android"
 built="$root/target/$triple/fast"
 stage="$out/stage"
 rm -rf "$stage"
-mkdir -p "$stage/apk/lib/$abi" "$stage/res/font" "$stage/res/drawable-nodpi" "$stage/classes" "$stage/gen"
+mkdir -p "$stage/apk/lib/$abi" "$stage/res" "$stage/classes" "$stage/gen"
 strip="$llvm/bin/llvm-strip"
 "$strip" -o "$stage/apk/lib/$abi/libhorizon_android.so" "$game"
+"$strip" -o "$stage/apk/lib/$abi/libhorizon_app.so" \
+    "launcher/target/$triple/release/libhorizon_app.so"
 # Programs, named as libraries so that Android unpacks them where they may be run.
 "$strip" -o "$stage/apk/lib/$abi/libhorizon_setup.so" "$built/horizon-android-setup"
 "$strip" -o "$stage/apk/lib/$abi/libhorizon_launcher.so" \
@@ -69,32 +72,24 @@ cp "$parity"/*.java "$stage/apk/assets/setup/$parity/"
 # What the game's WebAssembly mods share.
 cargo run --locked -p cargo-horizon-mod -- wasm-std "$stage/apk/assets/horizon-wasm-std.wasm"
 
+# The game's commit: the kit's, which must be the game's too.
+git rev-parse HEAD > "$stage/apk/assets/revision.txt"
 kit=${HORIZON_ANDROID_KIT:-}
 if [ -n "$kit" ]; then
-    # Unpacked by the launcher program's kit.rs, which has no more than `xz -9`'s memory for it.
+    # Unpacked by launcher/src/android.rs, which has no more than `xz -9`'s memory for it.
     python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["commit"])' \
-        "$kit/horizon-prebuilt.json" > "$stage/apk/assets/mod-kit.txt"
+        "$kit/horizon-prebuilt.json" > "$stage/apk/assets/revision.txt"
     mkdir "$stage/kit"
     ln -s "$kit" "$stage/kit/sdk"
     ln -s "$kit-tools" "$stage/kit/tools"
     # The game's own source, which engine mods change (`developer-source.tar` of the launcher).
-    git archive --format=tar -o "$stage/kit/source.tar" "$(cat "$stage/apk/assets/mod-kit.txt")" \
+    git archive --format=tar -o "$stage/kit/source.tar" "$(cat "$stage/apk/assets/revision.txt")" \
         -- . ':!launcher' ':!docs/*.png' ':!docs/images' ':!docs/screenshots' ':!mods/horizon/src' \
         ':!.github' ':!packaging' ':!tools/port_map' ':!tools/lang_review'
     tar -C "$stage/kit" -chf - sdk tools source.tar | xz -9 -T2 > "$stage/apk/assets/mod-kit.tar.xz"
 fi
 
 cp -R android/app/res/. "$stage/res/"
-# The launcher's own mark, icons and fonts.
-cp packaging/icons/hicolor/256x256/apps/horizon.png "$stage/res/drawable-nodpi/mark.png"
-python3 android/glass_icons.py "$stage/res/drawable"
-font() { cp "crates/horizon-theme/fonts/$1.ttf" "$stage/res/font/$2.ttf"; }
-font Geist-Regular geist_regular
-font Geist-Medium geist_medium
-font Geist-SemiBold geist_semibold
-font GeistMono-Regular geist_mono
-font BricolageGrotesqueDisplay-SemiBold bricolage_display
-font BricolageGrotesqueHeading-SemiBold bricolage_heading
 "$tools/aapt2" compile --dir "$stage/res" -o "$stage/res.zip"
 "$tools/aapt2" link -I "$platform" --manifest android/app/AndroidManifest.xml \
     --min-sdk-version "$min_sdk" --target-sdk-version "$target_sdk" \

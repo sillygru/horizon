@@ -73,6 +73,7 @@ mod modpacks_page;
 mod mods_page;
 mod mods_project;
 mod motion;
+#[cfg(not(target_os = "android"))]
 mod move_window;
 mod multiplayer_page;
 mod native_consent;
@@ -86,6 +87,8 @@ mod packs_page;
 mod pad_nav;
 mod partner;
 mod perf;
+#[cfg(target_os = "android")]
+mod phone;
 mod picture_cache;
 mod plate;
 mod play_step;
@@ -105,6 +108,7 @@ mod test_lock;
 mod theme;
 mod themes_page;
 mod titlebar;
+mod touch_page;
 mod wardrobe_page;
 mod welcome;
 mod while_playing;
@@ -193,6 +197,12 @@ impl Page {
     fn in_top_bar(wardrobe: bool) -> impl Iterator<Item = (Page, &'static str, &'static str)> {
         Self::ALL.into_iter().filter(move |(page, ..)| match page {
             Page::Settings => false,
+            // The phone's game is the app's own, and it plays alone.
+            Page::Servers | Page::Versions | Page::Wardrobe | Page::Shop
+                if touch_page::wanted() =>
+            {
+                false
+            }
             Page::Wardrobe | Page::Shop => wardrobe,
             _ => true,
         })
@@ -466,6 +476,11 @@ struct Launcher {
     accent_strip: bool,
     /// Settings' Glass and Blur sliders (the glass look).
     look_sliders: themes_page::LookSliders,
+    touch: touch_page::Touch,
+    /// The section a phone shows of Settings, which lists them there.
+    settings_open: Option<usize>,
+    #[cfg(target_os = "android")]
+    phone: phone::Phone,
     /// Where the accent picker's hue strip is on screen (`themes_page.rs`), to map a click to a
     /// hue.
     hue_area: std::rc::Rc<std::cell::Cell<Option<Bounds<gpui::Pixels>>>>,
@@ -872,6 +887,7 @@ fn menus() -> Vec<Menu> {
 
 mod startup;
 
+#[cfg_attr(target_os = "android", allow(dead_code))]
 fn main() {
     startup::run();
 }

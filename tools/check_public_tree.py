@@ -21,30 +21,12 @@ ORIGINAL_JDK_TOOLS = {
     # Original generator of the Java character tables: calls only the public Character API and prints ranges; no JDK implementation source.
     "tools/JavaCharacterTables.java",
     "tests/java/JfrFixture.java",
-    # The Android app's own screens (docs/android.md): original, on the public Android API only.
-    "android/app/java/dev/horizon/android/Build.java",
-    "android/app/java/dev/horizon/android/CrashRecord.java",
+    # What Android gives only to Java (docs/android.md): original, on its public API only.
     "android/app/java/dev/horizon/android/FilesProvider.java",
     "android/app/java/dev/horizon/android/GameActivity.java",
     "android/app/java/dev/horizon/android/Gyro.java",
-    "android/app/java/dev/horizon/android/HomePage.java",
-    "android/app/java/dev/horizon/android/Flow.java",
-    "android/app/java/dev/horizon/android/Launcher.java",
-    "android/app/java/dev/horizon/android/MainActivity.java",
-    "android/app/java/dev/horizon/android/Markdown.java",
-    "android/app/java/dev/horizon/android/ModsPage.java",
-    "android/app/java/dev/horizon/android/Page.java",
-    "android/app/java/dev/horizon/android/Pictures.java",
-    "android/app/java/dev/horizon/android/Plate.java",
-    "android/app/java/dev/horizon/android/Scene.java",
-    "android/app/java/dev/horizon/android/SceneView.java",
-    "android/app/java/dev/horizon/android/SettingsPage.java",
-    "android/app/java/dev/horizon/android/Setup.java",
-    "android/app/java/dev/horizon/android/Sheet.java",
-    "android/app/java/dev/horizon/android/Touch.java",
-    "android/app/java/dev/horizon/android/TouchActivity.java",
+    "android/app/java/dev/horizon/android/LauncherActivity.java",
     "android/app/java/dev/horizon/android/Typing.java",
-    "android/app/java/dev/horizon/android/Ui.java",
     "android/app/java/dev/horizon/android/Working.java",
     # HISTORY-ONLY: this original comparison driver is no longer in the current tree.
     # Keep its old path allowed so --history/--pre-push accept its legitimate historical addition.

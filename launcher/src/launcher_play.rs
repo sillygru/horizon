@@ -502,6 +502,10 @@ impl Launcher {
             return;
         };
         self.client_error = None;
+        #[cfg(target_os = "android")]
+        if !self.may_download() {
+            return;
+        }
         if self.prepare_version(tag.clone(), backend::MinecraftFrom::Install) {
             self.play_when_prepared = Some((tag, instance));
         } else if !self.preparing && self.prepare_error.is_none() {
@@ -790,6 +794,8 @@ impl Launcher {
     pub(crate) fn stop_client(&mut self) {
         if let Some(client) = &self.client {
             self.client_stop_pressed = true;
+            #[cfg(target_os = "android")]
+            horizon_launcher::android::stop_game();
             client.kill();
         }
     }

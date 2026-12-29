@@ -51,6 +51,8 @@ impl Launcher {
 
     pub(crate) fn drain(&mut self, window: gpui::AnyWindowHandle, cx: &mut Context<Self>) {
         let mut changed = false;
+        #[cfg(target_os = "android")]
+        self.phone_tick(cx);
         // A game said which shader API it serves: the packs judged by the launcher's own line
         // while it was asked are judged again.
         let answers = horizon_launcher::game_shader_api::answers();
@@ -759,6 +761,10 @@ impl Launcher {
                                     "Game exit",
                                     error.is_none(),
                                 );
+                                #[cfg(target_os = "android")]
+                                if error.is_some() {
+                                    self.phone_crash();
+                                }
                             }
                             let leases_refused = matches!(error, Some(ExitError::LeasesRefused(_)));
                             let status = client.and_then(|client| {

@@ -1,6 +1,7 @@
-//! The launcher on Android: `horizon-launcher`'s own commands, without its window. The app
-//! (android/app) runs it as a program and draws what it prints as JSON. Everything it does is the
-//! desktop launcher's code; this file only names the pieces `main.rs` there puts together.
+//! The launcher's commands as a program, beside its window (the library of this package), for what
+//! the desktop's window starts itself again for: a compiler's place in a build of native mods, and
+//! the process that stands for a running game. Everything it does is the desktop launcher's code;
+//! this file only names the pieces `main.rs` there puts together.
 //!
 //! LGPL-3.0-or-later like the launcher, and a program of its own: the game doesn't link it.
 #[path = "../../../../launcher/src/cli.rs"]
@@ -11,7 +12,6 @@ mod cli_tools;
 mod developer_play;
 #[path = "../../../../launcher/src/game_tools.rs"]
 mod game_tools;
-mod kit;
 #[path = "../../../../launcher/src/mcp.rs"]
 mod mcp;
 #[path = "../../../../launcher/src/perf.rs"]
@@ -25,7 +25,7 @@ mod startup {
     pub(super) fn cleanup_updates() {}
 }
 
-/// The app's Stop button ends this process alone. The compilers it started end with it.
+/// A Stop button may end this process alone. The compilers it started end with it.
 fn stop_together() {
     extern "C" fn stop(_: libc::c_int) {
         // SAFETY: kill may be called in a handler, and 0 is this process's own group, made below.
@@ -46,10 +46,10 @@ fn main() {
     if let Some(code) = horizon_launcher::native_mods::internals_rustc_wrapper() {
         std::process::exit(code);
     }
-    stop_together();
-    if let Err(error) = kit::native_build() {
-        eprintln!("error: {error}");
-        std::process::exit(1);
+    #[cfg(target_os = "android")]
+    if let Some(code) = horizon_launcher::android::play() {
+        std::process::exit(code);
     }
+    stop_together();
     std::process::exit(cli::run().unwrap_or(2));
 }
