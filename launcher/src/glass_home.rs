@@ -138,7 +138,7 @@ impl Launcher {
         .gap(px(ACTION_GAP))
         .child(buttons)
         // Android's game plays alone.
-        .when(!cfg!(target_os = "android") && !self.narrow(), |d| {
+        .when(!crate::touch_page::wanted() && !self.narrow(), |d| {
             d.child(self.glass_join_friend(tag, slot, cx))
         })
         .child(live_room(&self.rooms, ACTIONS_ROOM));
@@ -974,7 +974,8 @@ impl Launcher {
             let id = self
                 .selected_instance()
                 .map(|i| (i.id.clone(), i.name.clone()));
-            if let Some((id, _)) = &id {
+            // A phone has no desktop and no terminal.
+            if let Some((id, _)) = id.as_ref().filter(|_| !crate::touch_page::wanted()) {
                 let has = self.has_shortcut(id);
                 items.push((
                     "play-shortcut",

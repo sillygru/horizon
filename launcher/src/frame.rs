@@ -1100,7 +1100,7 @@ impl Launcher {
             .children(self.glass_account_menu(cx));
 
         // Signing in with Microsoft, while nobody is: the mockup's button.
-        let signs_in = !cfg!(target_os = "android");
+        let signs_in = !crate::touch_page::wanted();
         let sign_in = (signs_in && self.accounts.selected().is_none()).then(|| {
             keyboard(
                 div()
@@ -1221,7 +1221,7 @@ impl Launcher {
             ),
             &t,
         );
-        let plays_online = !cfg!(target_os = "android");
+        let plays_online = !crate::touch_page::wanted();
         let smp_pill = plays_online.then(|| self.glass_smp_topbar_pill(cx));
         // The build log isn't a top-bar button: it pushed the pages off the bar during a build.
         // It opens from the build card and from each mod's menu.
@@ -1656,25 +1656,29 @@ impl Launcher {
                         cx.notify();
                     },
                 )),
-            )
-            .child(
-                item("launch", "sliders-horizontal", launch_label.into()).on_click(cx.listener(
-                    move |this, _: &ClickEvent, _, cx| {
-                        pick(this, &launch);
-                        this.open_instance_sheet(launch.clone(), glass_sheet::SheetTab::Launch);
-                        cx.notify();
-                    },
-                )),
-            )
-            .child(
-                item("shortcut", "link-01", shortcut_label.into()).on_click(cx.listener(
-                    move |this, _: &ClickEvent, _, cx| {
-                        this.row_menu.open = None;
-                        this.toggle_shortcut(shortcut.id.clone(), shortcut.name.clone());
-                        cx.notify();
-                    },
-                )),
             );
+        // A phone starts the game one way, and has no desktop.
+        if !crate::touch_page::wanted() {
+            menu = menu
+                .child(
+                    item("launch", "sliders-horizontal", launch_label.into()).on_click(
+                        cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            pick(this, &launch);
+                            this.open_instance_sheet(launch.clone(), glass_sheet::SheetTab::Launch);
+                            cx.notify();
+                        }),
+                    ),
+                )
+                .child(
+                    item("shortcut", "link-01", shortcut_label.into()).on_click(cx.listener(
+                        move |this, _: &ClickEvent, _, cx| {
+                            this.row_menu.open = None;
+                            this.toggle_shortcut(shortcut.id.clone(), shortcut.name.clone());
+                            cx.notify();
+                        },
+                    )),
+                );
+        }
         // Horizon's own instance can be removed once another instance exists; none while a game runs.
         let can_delete = (instance.kind != InstanceKind::Default || self.instances.list.len() > 1)
             && self.client.is_none()

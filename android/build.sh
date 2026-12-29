@@ -100,7 +100,7 @@ javac -nowarn -Xlint:-options --release 11 -cp "$platform" -d "$stage/classes" @
 find "$stage/classes" -name '*.class' > "$stage/class-files"
 "$tools/d8" --release --min-api "$min_sdk" --lib "$platform" --output "$stage/apk" \
     @"$stage/class-files"
-(cd "$stage/apk" && zip -qr -n .xz "$stage/unsigned.apk" .)
+(cd "$stage/apk" && zip -9 -qr -n .xz "$stage/unsigned.apk" .)
 
 password=${HORIZON_ANDROID_KEYSTORE_PASSWORD:-android}
 keystore=${HORIZON_ANDROID_KEYSTORE:-}

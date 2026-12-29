@@ -34,10 +34,18 @@ const EVERY_SECTION: [(&str, &str); 11] = [
     ("Touch controls", "dashboard-square-01"),
 ];
 
-/// Those this launcher has: touch only where the game is played with it.
-fn listed() -> &'static [(&'static str, &'static str)] {
-    let all = EVERY_SECTION.len();
-    &EVERY_SECTION[..if touch_page::wanted() { all } else { all - 1 }]
+/// Those this launcher has, by their place in [`EVERY_SECTION`]. A phone has touch, but no
+/// accounts yet, no version to pick (it is the app's) and no agent beside it.
+fn order() -> &'static [usize] {
+    if touch_page::wanted() {
+        &[0, 1, 10, 4, 5, 6, 7, 9]
+    } else {
+        &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    }
+}
+
+fn listed() -> Vec<(&'static str, &'static str)> {
+    order().iter().map(|&i| EVERY_SECTION[i]).collect()
 }
 
 /// What the search finds in each section, in [`EVERY_SECTION`]' order: its rows' names and words a
@@ -119,7 +127,12 @@ fn search(query: &str) -> Vec<(usize, Option<&'static str>)> {
         if finds(label) {
             hits.push((i, None));
         }
-        hits.extend(INDEX[i].iter().filter(|e| finds(e)).map(|&e| (i, Some(e))));
+        hits.extend(
+            INDEX[order()[i]]
+                .iter()
+                .filter(|e| finds(e))
+                .map(|&e| (i, Some(e))),
+        );
     }
     hits
 }
@@ -148,7 +161,7 @@ fn card() -> Div {
 
 /// Section `i`'s card, under its heading: the section's icon in the accent and its name.
 fn section(i: usize, named: bool) -> Div {
-    let (label, icon) = listed()[i];
+    let (label, icon) = EVERY_SECTION[i];
     let head = named.then(|| {
         div()
             .flex()
@@ -446,7 +459,7 @@ impl Launcher {
         }
         let t = self.theme;
         let soft = ui::color(ui::look().accent_soft);
-        let rows = listed().iter().enumerate().map(|(i, &(label, icon))| {
+        let rows = listed().into_iter().enumerate().map(|(i, (label, icon))| {
             ui::row(format!("settings-open-{i}"), false, 14., &t)
                 .h(px(54.))
                 .px(px(12.))
@@ -843,7 +856,7 @@ impl Launcher {
                     &t,
                 ))
             });
-        let mut all = vec![
+        let all = [
             launcher,
             appearance,
             account,
@@ -854,11 +867,10 @@ impl Launcher {
             section(7).child(self.collection_section(cx)),
             ai,
             about,
+            section(10).children(self.touch_rows(cx)),
         ];
-        if touch_page::wanted() {
-            all.push(section(10).children(self.touch_rows(cx)));
-        }
-        all
+        let mut all = all.map(Some);
+        order().iter().filter_map(|&i| all[i].take()).collect()
     }
 
     /// About's version line, with a button that copies it (for a bug report).

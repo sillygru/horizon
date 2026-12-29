@@ -486,7 +486,11 @@ impl Launcher {
                 } else if busy {
                     tr("Installing…")
                 } else if p.kind == PackKind::Modpack {
-                    tr("Import as an instance")
+                    tr(if self.narrow() {
+                        "Import"
+                    } else {
+                        "Import as an instance"
+                    })
                 } else {
                     tr("Install")
                 };

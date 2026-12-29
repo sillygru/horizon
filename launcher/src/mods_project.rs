@@ -782,7 +782,8 @@ impl Launcher {
                 &t,
             )
         };
-        let title_width = if self.narrow() {
+        let narrow = self.narrow();
+        let title_width = if narrow {
             gpui::relative(1.)
         } else {
             px(120.).into()
@@ -876,10 +877,11 @@ impl Launcher {
             category_rows.push(
                 div()
                     .flex()
-                    .items_center()
+                    .when(narrow, |d| d.flex_col())
+                    .when(!narrow, |d| d.items_center())
                     .gap(px(4.))
                     .child(caps(title).text_color(t.muted).w(title_width).flex_none())
-                    .child(categories.flex_1().min_w_0()),
+                    .child(categories.min_w_0().when(!narrow, |d| d.flex_1())),
             );
         }
         let _ = CATEGORY_NAMES;
