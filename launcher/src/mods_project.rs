@@ -1159,7 +1159,8 @@ impl Launcher {
             .flex()
             .flex_col()
             .gap(px(24.))
-            .children((!narrow).then(|| div().flex().child(back)))
+            // On a phone the glass look's top bar has it.
+            .children((!(narrow && t.glass)).then(|| div().flex().child(back)))
             .child(head);
         // Registry projects are rated on the site, signed in with GitHub (one rating per account),
         // and starred on their source repository, which the player does there themselves.

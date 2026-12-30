@@ -578,9 +578,12 @@ pub(crate) fn sync_system_clipboard(text: String) {
 /// Lets a finger drag what the mouse drags: a slider or the colour strip, which this fills as its
 /// child. GPUI scrolls with a finger's drag unless an element claims it.
 pub(crate) fn finger_drags() -> impl IntoElement {
-    let part = |bounds: Bounds<Pixels>, _: (), window: &mut Window, _: &mut App| {
+    let part = |_: Bounds<Pixels>, own: gpui::Hitbox, window: &mut Window, _: &mut App| {
         window.on_mouse_event(move |drag: &gpui::TouchDragEvent, phase, window, cx| {
-            if phase != gpui::DispatchPhase::Bubble || !bounds.contains(&drag.start_position) {
+            // What lies over it, such as a dialog, keeps its own drags.
+            if phase != gpui::DispatchPhase::Bubble
+                || !own.is_hovered_at(drag.start_position, window)
+            {
                 return;
             }
             let (position, button) = (drag.position, MouseButton::Left);
@@ -611,11 +614,10 @@ pub(crate) fn finger_drags() -> impl IntoElement {
             });
         });
     };
-    canvas(|_, _, _| {}, part)
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
+    let own = |bounds, window: &mut Window, _: &mut App| {
+        window.insert_hitbox(bounds, gpui::HitboxBehavior::Normal)
+    };
+    canvas(own, part).absolute().top_0().left_0().size_full()
 }
 
 /// An on/off switch: a square knob sliding in a sunk track that turns violet when on.

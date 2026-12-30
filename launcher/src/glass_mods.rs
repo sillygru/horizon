@@ -601,6 +601,7 @@ impl Launcher {
                 if narrow {
                     // The card beside the list would be far under it.
                     this.mods_open(whole.clone());
+                    this.content_scroll.handle.set_offset(Default::default());
                 }
                 this.mods.picked = Some(id.clone());
                 this.mods.confirm_remove = None;

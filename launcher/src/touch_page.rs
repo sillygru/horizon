@@ -126,6 +126,9 @@ impl Knob {
     }
 }
 
+/// The game reads no more buttons of the player's own (touch/layout.rs).
+const MOST_BUTTONS: usize = 32;
+
 /// The settings file, and what is being changed.
 #[derive(Default)]
 pub(super) struct Touch {
@@ -300,7 +303,7 @@ impl Controls {
     fn at(&self, control: usize, width: f64, height: f64) -> (f64, f64, f64) {
         let place = self.place(control);
         let half = (place.size * self.number("button_scale")).min(1.) * height / 2.;
-        let left_handed = self.on("left_handed", false) && control < CONTROLS.len();
+        let left_handed = self.on("left_handed", false);
         let mut x = place.x * width;
         if left_handed {
             x = width - x;
@@ -409,13 +412,7 @@ impl Launcher {
                     .min_w(px(200.))
                     .p(px(12.))
                     .rounded(px(radius::ROW))
-                    .border_1()
-                    .border_color(if on {
-                        ui::color(ui::look().accent_soft)
-                    } else {
-                        white(0.08)
-                    })
-                    .bg(white(if on { 0.10 } else { 0.05 }))
+                    .bg(white(if on { 0.18 } else { 0.05 }))
                     .hover(|d| d.bg(white(0.12)))
                     .cursor_pointer()
                     .child(ui::text(13.5, FontWeight::MEDIUM, ink::FULL).child(tr(name)))
@@ -844,7 +841,7 @@ impl Launcher {
         let touch = self.touch();
         let mut place = touch.place(control);
         place.x = within((x + dx) / width);
-        if control < CONTROLS.len() && touch.on("left_handed", false) {
+        if touch.on("left_handed", false) {
             place.x = 1. - place.x;
         }
         place.y = within((y + dy) / height);
@@ -876,12 +873,15 @@ impl Launcher {
             return self.touch_new_buttons(title, line, cx);
         }
         let Some(control) = self.touch.chosen else {
-            let add = button("touch-add", "Add a button", Kind::Secondary, &t).on_click(
-                cx.listener(|this, _: &ClickEvent, _, cx| {
-                    this.touch.adding = true;
-                    cx.notify();
-                }),
-            );
+            let room = self.touch().buttons().len() < MOST_BUTTONS;
+            let add = room.then(|| {
+                button("touch-add", "Add a button", Kind::Secondary, &t).on_click(cx.listener(
+                    |this, _: &ClickEvent, _, cx| {
+                        this.touch.adding = true;
+                        cx.notify();
+                    },
+                ))
+            });
             let reset = button("touch-places", "Reset", Kind::Secondary, &t).on_click(cx.listener(
                 |this, _: &ClickEvent, _, cx| {
                     let touch = this.touch();
@@ -901,7 +901,7 @@ impl Launcher {
             return vec![
                 title(tr("Button layout").to_string()),
                 line("Drag a button to move it. Tap one for its size and more."),
-                buttons(vec![add, reset, done]),
+                buttons(add.into_iter().chain([reset, done]).collect()),
             ];
         };
         let name = self.touch().name(control);
@@ -1053,5 +1053,13 @@ mod tests {
         let touch = controls(json!({"left_handed": true}));
         let (x, ..) = touch.at(JUMP, 200., 100.);
         assert!((x - 16.).abs() < 1e-9, "{x}");
+        // The player's own buttons too.
+        let mut touch = touch;
+        touch.all.insert(
+            "custom_buttons".into(),
+            json!([{"layouts": [{"center": [0.7, 0.5], "size": 0.1, "opacity": 1.0}]}]),
+        );
+        let (x, ..) = touch.at(CONTROLS.len(), 200., 100.);
+        assert!((x - 60.).abs() < 1e-9, "{x}");
     }
 }

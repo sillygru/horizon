@@ -225,9 +225,11 @@ impl Launcher {
             .and_then(|id| self.instances.list.iter().find(|i| &i.id == id))
             .cloned();
         let kind = d.java.kind;
-        // The phone's one game needs no choice of kind, and its screen no second column.
+        // The phone's one game needs no choice of kind. Narrow, the choices go above the form.
         let narrow = self.narrow();
-        let aside = (!narrow).then(|| {
+        let choices =
+            editing.is_none() && (!crate::touch_page::wanted() || self.instances.removed.is_some());
+        let aside = (!narrow || choices).then(|| {
             crate::pad_nav::viewport_scope(self.instance_aside(editing.as_ref(), kind, cx))
         });
         let main = self.instance_main(editing.as_ref(), kind, cx);
@@ -248,6 +250,7 @@ impl Launcher {
             .flex()
             .w_full()
             .h_full()
+            .when(narrow, |d| d.flex_col())
             .when(!narrow, |d| d.max_w(px(1180.)).max_h(px(820.)))
             .children(aside)
             .child(main);
@@ -591,6 +594,25 @@ impl Launcher {
                     cx.notify();
                 }))
             });
+        if self.narrow() {
+            return div()
+                .id("instance-aside")
+                .flex()
+                .flex_col()
+                .flex_none()
+                .gap(px(8.))
+                .w_full()
+                .max_h(gpui::relative(0.45))
+                .p(px(16.))
+                .overflow_y_scroll()
+                .children(
+                    (!crate::touch_page::wanted())
+                        .then_some(cards)
+                        .into_iter()
+                        .flatten(),
+                )
+                .children(restore);
+        }
         div()
             .id("instance-aside")
             .flex()
