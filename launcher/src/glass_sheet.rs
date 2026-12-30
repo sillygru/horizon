@@ -6,7 +6,7 @@
 use super::*;
 use crate::glass_instance::section;
 use crate::glass_ui::{self as ui, white};
-use horizon_launcher::instances::{Channel, Icon, Instance, Kind as InstanceKind, Plays};
+use horizon_launcher::instances::{Icon, Instance, Kind as InstanceKind, Plays};
 use horizon_theme::glass::{ink, radius};
 use new_instance::NewKind;
 use servers_page::Field;
@@ -117,8 +117,8 @@ struct Draft {
     icon: Option<Icon>,
     /// A picture chosen, or the saved one removed.
     picture: bool,
-    /// Horizon's version and builds, for an instance that plays Horizon.
-    horizon: Option<(Option<String>, Channel)>,
+    /// The Horizon pin, ignored while playing Java.
+    pin: Option<String>,
     plays: Plays,
     /// A Java instance's arguments and window size.
     java: (String, (String, String)),
@@ -144,10 +144,7 @@ impl Draft {
             || self.icon != saved.icon
             || self.picture;
         let installation = self.plays != Plays::of(saved)
-            || self
-                .horizon
-                .as_ref()
-                .is_some_and(|(pin, channel)| *pin != saved.version || *channel != saved.channel);
+            || (self.plays == Plays::Horizon && self.pin != saved.version);
         let launch = saved.java.as_ref().is_some_and(|j| {
             self.java
                 != (
@@ -208,7 +205,7 @@ impl Launcher {
                 Some(None) => saved.home.join(instances::PICTURE).is_file(),
                 None => false,
             },
-            horizon: (d.java.kind == NewKind::Horizon).then(|| (d.pin.clone(), d.channel)),
+            pin: d.pin.clone(),
             plays: self.draft_plays(saved).unwrap_or_else(|| Plays::of(saved)),
             java: (
                 self.servers.value(Field::JavaArgs).trim().to_string(),
@@ -1018,7 +1015,6 @@ mod tests {
             icon: None,
             group: None,
             version: None,
-            channel: Channel::Stable,
             held: Default::default(),
             native_profile: Default::default(),
             played: Default::default(),
@@ -1034,7 +1030,7 @@ mod tests {
             group: String::new(),
             icon: None,
             picture: false,
-            horizon: Some((None, Channel::Stable)),
+            pin: saved.version.clone(),
             plays: Plays::Horizon,
             java: (String::new(), (String::new(), String::new())),
             hooks: None,
@@ -1082,16 +1078,15 @@ mod tests {
         let general = SheetTab::General;
         let installation = SheetTab::Installation;
         type Edit = (fn(&mut Draft), SheetTab);
-        let edits: [Edit; 8] = [
+        let edits: [Edit; 7] = [
             (|d| d.name = "Renamed".into(), general),
             (|d| d.group = "Friends".into(), general),
             (|d| d.icon = Some(Icon::Colour("#6b4bff".into())), general),
             (|d| d.picture = true, general),
             (
-                |d| d.horizon = Some((Some("nightly-2026-11-13-aaaaaaa".into()), Channel::Stable)),
+                |d| d.pin = Some("nightly-2026-11-13-aaaaaaa".into()),
                 installation,
             ),
-            (|d| d.horizon = Some((None, Channel::Nightly)), installation),
             // The Hooks section was opened and a command typed.
             (
                 |d| {
