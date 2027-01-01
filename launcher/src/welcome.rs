@@ -3,6 +3,7 @@
 //! ping (pinned above Continue, with what it sends one click away). The rows are Settings' own,
 //! so a choice made here is the same one Settings shows later.
 use super::*;
+use crate::a11y::A11yName;
 use crate::glass_ui::{self as ui, white};
 use horizon_theme::glass::{ink, radius};
 
@@ -38,20 +39,29 @@ impl Launcher {
                     "While you play, the game tells Horizon you're playing, so the launcher can show how many people play right now. It's anonymous, it's on now, and you can turn it off here or in Settings.",
                 ))
                 .child(
-                    div()
-                        .id("welcome-ping-detail")
-                        .text_color(t.accent)
-                        .cursor_pointer()
-                        .hover(|s| s.opacity(0.8))
-                        .child(tr(if self.collection.welcome_detail {
-                            "Hide what's sent"
-                        } else {
-                            "What's sent?"
-                        }))
-                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                            this.collection.welcome_detail = !this.collection.welcome_detail;
-                            cx.notify();
-                        })),
+                    crate::a11y::disclosure(
+                        "welcome-ping-detail",
+                        div()
+                            .id("welcome-ping-detail")
+                            .text_color(t.accent)
+                            .cursor_pointer()
+                            .hover(|s| s.opacity(0.8))
+                            .child(tr(if self.collection.welcome_detail {
+                                "Hide what's sent"
+                            } else {
+                                "What's sent?"
+                            }))
+                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                this.collection.welcome_detail = !this.collection.welcome_detail;
+                                cx.notify();
+                            })),
+                        self.collection.welcome_detail,
+                    )
+                    .a11y_name(tr(if self.collection.welcome_detail {
+                        "Hide what's sent"
+                    } else {
+                        "What's sent?"
+                    })),
                 )
                 .children(
                     self.collection
@@ -198,7 +208,7 @@ impl Launcher {
             .flex()
             .items_center()
             .justify_center()
-            .when(narrow, |d| d.pt(px(28.)))
+            .when(narrow, |d| d.pt(Self::sheet_top()))
             .when(!narrow, |d| d.p(px(24.)))
             .occlude()
             .on_scroll(|_, _, cx| cx.stop_propagation())
