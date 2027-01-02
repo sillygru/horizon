@@ -34,6 +34,8 @@ import java.util.List;
  */
 public final class LauncherActivity extends NativeActivity {
     private static final int PICK = 1;
+    /** What setup and the compiler need of the memory for each job at a time. */
+    private static final long JOB_MEGABYTES = 1600;
     private static final int STACK_BYTES = 16 << 20;
     /** The frame around the launcher's page, which the system's bars go on. */
     private static final int FRAME = 0xff16131f;
@@ -88,6 +90,11 @@ public final class LauncherActivity extends NativeActivity {
 
     private void environment() throws ErrnoException {
         File files = getFilesDir();
+        android.app.ActivityManager.MemoryInfo memory =
+                new android.app.ActivityManager.MemoryInfo();
+        getSystemService(android.app.ActivityManager.class).getMemoryInfo(memory);
+        long jobs = Math.max(1, Math.min(Runtime.getRuntime().availableProcessors(),
+                (memory.totalMem >> 20) / JOB_MEGABYTES));
         File home = new File(files, "launcher");
         String[][] all = {
             {"RUST_MIN_STACK", Integer.toString(STACK_BYTES)},
@@ -104,6 +111,7 @@ public final class LauncherActivity extends NativeActivity {
             {"HORIZON_ANDROID_APK", getApplicationInfo().sourceDir},
             {"HORIZON_ANDROID_PROGRAMS", getApplicationInfo().nativeLibraryDir},
             {"HORIZON_ANDROID_SCREEN", screen()},
+            {"CARGO_BUILD_JOBS", Long.toString(jobs)},
         };
         for (String[] each : all) {
             Os.setenv(each[0], each[1], true);
@@ -193,10 +201,13 @@ public final class LauncherActivity extends NativeActivity {
         });
     }
 
-    /** Starts the game on {@code folder}. {@code built} would be a game with native mods. */
+    /** Starts the game on {@code folder}, with the library in {@code built} unless it is empty. */
     @SuppressWarnings("unused")
     void play(String folder, String built) {
         Intent game = new Intent(this, GameActivity.class).putExtra(GameActivity.FILES, folder);
+        if (!built.isEmpty()) {
+            game.putExtra(GameActivity.BUILT, built);
+        }
         runOnUiThread(() -> startActivity(game));
     }
 
