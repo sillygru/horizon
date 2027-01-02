@@ -3,7 +3,6 @@ package dev.horizon.android;
 import android.app.NativeActivity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
-import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -105,7 +104,8 @@ public final class LauncherActivity extends NativeActivity {
             {"HORIZON_HOME", new File(files, "game").getPath()},
             // Android has no trash of its own.
             {"HORIZON_LAUNCHER_TRASH", new File(home, "trash").getPath()},
-            // It updates with the app, whose game plays alone without an account.
+            // It updates with the app. Without a Microsoft client ID its game plays alone, without an
+            // account; with one it needs the sign-in (launcher/src/developer_offline.rs).
             {"HORIZON_LAUNCHER_NO_SELF_UPDATE", "1"},
             {"HORIZON_LAUNCHER_DEVELOPER_OFFLINE", "1"},
             {"HORIZON_ANDROID_APK", getApplicationInfo().sourceDir},

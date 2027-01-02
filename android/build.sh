@@ -5,6 +5,8 @@
 # for work on the app alone: it must be from this game version.
 # HORIZON_ANDROID_KIT takes the mod kit, OUT of `tools/prebuilt_game.py build OUT --phone TARGET`:
 # with it the app builds native mods. It must be from this commit.
+# HORIZON_MSA_CLIENT_ID makes a build that signs players in (docs/forking.md): it then plays only for
+# an account that owns the game.
 # Needs ANDROID_HOME (build-tools, a platform, an ndk), a JDK 17 or newer, and the Rust target.
 # HORIZON_ANDROID_KEYSTORE signs with your own key (alias "horizon", password in
 # HORIZON_ANDROID_KEYSTORE_PASSWORD); without it, a debug key made once in ~/.android.

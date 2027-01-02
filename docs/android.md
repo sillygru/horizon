@@ -93,10 +93,10 @@ resources, its instance's folder and `home/`. **Uninstalling the app deletes the
 
 ## Limits
 
-- **No sign-in, so no multiplayer.** A build that signs players in needs its own Microsoft client ID, approved by Mojang
-  ([forking.md](forking.md#microsoft-sign-in-in-a-fork)). Until then the app starts the game with
-  `--developer-single-player` and asks the player to confirm that they own Minecraft: Java Edition. Don't distribute it
-  without the sign-in and its ownership check.
+- **Sign-in needs a client ID.** `HORIZON_MSA_CLIENT_ID` at build time makes an app that signs players in: like the desktop
+  launcher, it starts the game only for an account that owns Minecraft: Java Edition. A fork needs an ID of its own,
+  approved by Mojang ([forking.md](forking.md#microsoft-sign-in-in-a-fork)). Without one the app plays single-player worlds
+  only (`--developer-single-player`) and asks the player to confirm that they own the game. Don't distribute such a build.
 - **It targets API 28,** because newer targets may not run a downloaded program (the Java runtime). It installs by hand,
   not from Google Play.
 - **Native mods aren't compared with the game before they are built,** as the launcher does with a release's published SDK:
